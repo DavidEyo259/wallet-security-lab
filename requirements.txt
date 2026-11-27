@@ -1,0 +1,4 @@
+pydantic-settings>=2.2,<3
+python-dotenv>=1.0
+eth-account>=0.14,<1
+pytest>=8.0

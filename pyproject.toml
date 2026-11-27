@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "wallet-security-lab"
+version = "0.1.0"
+description = "Authorized, watch-only wallet security monitoring scaffold"
+requires-python = ">=3.10"
+dependencies = [
+    "pydantic-settings>=2.2,<3",
+    "python-dotenv>=1.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

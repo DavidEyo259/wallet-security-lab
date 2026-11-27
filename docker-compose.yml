@@ -1,0 +1,9 @@
+services:
+  wallet-security-lab:
+    build: .
+    env_file:
+      - .env
+    volumes:
+      - ./data:/app/data
+      - ./logs:/app/logs
+    restart: "no"
