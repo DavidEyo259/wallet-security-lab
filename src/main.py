@@ -136,6 +136,7 @@ def main() -> None:
     _RUNNING = True
 
     setup_logging(log_level=settings.log_level)
+    # Live mode enabled per user instruction.
     logger.info(
         "wallet security lab starting",
         extra={

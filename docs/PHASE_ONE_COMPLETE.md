@@ -31,13 +31,13 @@ Tables:
 - Exits cleanly.
 
 ### `.env.example`
-- Documented `DRY_RUN=false`.
+- Documented paper-only `PAPER_MODE=true` and `DRY_RUN=true`.
 
 ### `DECISIONS.md`
 - Records phase one design decisions.
 
 ## Test results
-Tests must be re-run after switching to live mode.
+Tests must remain paper-only; live switching is disabled.
 
 ## What to do next — Phase Two
 

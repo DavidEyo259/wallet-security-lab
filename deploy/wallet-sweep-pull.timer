@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Wallet Security Lab container periodically
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=24h
+Persistent=true
+
+[Install]
+WantedBy=timers.target

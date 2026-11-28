@@ -41,7 +41,7 @@ def run_tick(
     gas_buffer: int = 0,
     top_up_float: Optional[Callable[[str], None]] = None,
 ) -> TickResult:
-    """Run a sweep simulation (live when ``dry_run`` is false)."""
+    """Run a sweep simulation; live sending is disabled."""
     thresholds = thresholds or ThresholdTable()
     balance = chain_access.check_balance(chain, address)
     if balance is None:

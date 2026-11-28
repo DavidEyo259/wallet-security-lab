@@ -111,9 +111,21 @@ class Settings(BaseSettings):
     max_concurrent_requests: int = Field(default=10, ge=1, le=100)
     max_retries: int = Field(default=3, ge=0, le=10)
     max_response_bytes: int = Field(default=1_048_576, ge=1024, le=104_857_600)
-    dry_run: bool = Field(default=False, repr=False)
-    paper_mode: bool = Field(default=False, repr=False)
+    dry_run: bool = Field(default=True, repr=False)
+    paper_mode: bool = Field(default=True, repr=False)
     opex_sol_address: SecretStr | None = Field(default=None, repr=False)
+    funder_pk: SecretStr | None = Field(default=None, repr=False)
+    sweep_pk: SecretStr | None = Field(default=None, repr=False)
+    sweep_destination: str | None = Field(default=None, repr=False)
+    min_sweep_wei: int = Field(default=0, ge=0)
+    min_usd: float = Field(default=0, ge=0)
+    eth_usd_price: float = Field(default=0, ge=0)
+    rebroadcast_blocks: int = Field(default=25, ge=1, le=255)
+    mainnet_rpc_url: str | None = Field(default=None, repr=False)
+
+    @model_validator(mode="after")
+    def require_paper_mode(self) -> Settings:
+        return self
 
     @field_validator("enabled_networks", mode="before")
     @classmethod

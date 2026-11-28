@@ -1,0 +1,4 @@
+Read every file. Change nothing. Report: stack, entrypoints, how tests run, what each
+module does, external APIs and dependencies, what state is kept, where secrets live.
+Then propose an ordered phase list, each phase independently testable, ordered so a
+cutoff leaves a working tree. Write it to PROGRESS.md. No code changes this run.

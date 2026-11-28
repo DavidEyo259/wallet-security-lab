@@ -1,0 +1,360 @@
+"""Executable native and ERC-20 wallet sweeper."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+import os
+from dataclasses import dataclass
+from typing import Any
+
+from eth_account import Account
+from eth_account.datastructures import SignedTransaction
+from web3 import AsyncHTTPProvider, AsyncWeb3
+
+from src.bundle import (
+    FLASHBOTS_MAINNET_RELAY,
+    assemble_bundle,
+    send_bundle,
+)
+from src.config.settings import settings
+from src.hunter import extract, patterns, validate
+from src.gas_station import GAS_LIMIT, build_funding_transaction, pending_nonce
+from src.tokens import (
+    ERC20_ABI,
+    TokenBalance,
+    build_token_transfer,
+    discover_erc20s,
+)
+from src.utils.logging import get_logger, setup_logging
+from src.wallet.addresses import validate_ethereum_address
+
+LOGGER = get_logger("wallet_security_lab.sweeper")
+SEQUENCER_RPC_ENV = "BASE_RPC_URL"
+
+
+@dataclass(frozen=True)
+class SweepResult:
+    address: str
+    balance_before: int
+    amount_sent: int
+    residue_wei: int
+    tx_hash: str | None
+    dry_run: bool
+
+
+async def _get_balance(w3: AsyncWeb3, address: str) -> int:
+    address = validate_ethereum_address(address)
+    return int(await w3.eth.get_balance(address, "latest"))
+
+
+async def recheck_balance(
+    w3: AsyncWeb3,
+    address: str,
+    *,
+    attempts: int = 3,
+    interval_seconds: float = 60.0,
+) -> list[int]:
+    """Read a balance three times, normally once per minute."""
+    values: list[int] = []
+    for index in range(attempts):
+        values.append(await _get_balance(w3, address))
+        if index + 1 < attempts:
+            await asyncio.sleep(interval_seconds)
+    LOGGER.info(
+        "balance recheck complete",
+        extra={"address": address, "samples": values, "residue_wei": values[-1]},
+    )
+    return values
+
+
+async def get_eip1559_fees(w3: AsyncWeb3) -> tuple[int, int]:
+    """Get max-fee and priority-fee values for an EIP-1559 transaction."""
+    latest = await w3.eth.get_block("latest")
+    priority = await w3.eth.max_priority_fee
+    base_fee = int(latest["baseFeePerGas"])
+    max_fee = base_fee * 2 + int(priority)
+    return max_fee, int(priority)
+
+
+def native_sweep_value(balance_wei: int, max_fee_per_gas: int) -> int:
+    """Calculate exact native sweep value after a 21,000-gas reservation."""
+    return int(balance_wei) - GAS_LIMIT * int(max_fee_per_gas)
+
+
+def passes_send_gates(amount_wei: int, eth_usd_price: float = 0.0) -> bool:
+    """Apply both configured wei and USD minimum gates to every send."""
+    if amount_wei < settings.min_sweep_wei:
+        return False
+    if settings.min_usd > 0:
+        if eth_usd_price <= 0:
+            return False
+        usd_value = amount_wei / 10**18 * eth_usd_price
+        if usd_value < settings.min_usd:
+            return False
+    return True
+
+
+async def build_native_sweep(
+    w3: AsyncWeb3,
+    source: str,
+    destination: str,
+    private_key: str,
+    max_fee_per_gas: int,
+    max_priority_fee_per_gas: int,
+    balance_wei: int,
+    *,
+    nonce: int | None = None,
+) -> SignedTransaction:
+    """Build and sign a native sweep with the required exact value."""
+    source = validate_ethereum_address(source)
+    destination = validate_ethereum_address(destination)
+    value = native_sweep_value(balance_wei, max_fee_per_gas)
+    if value <= 0:
+        raise ValueError("balance cannot cover the exact 21,000-gas reservation")
+    pending = nonce if nonce is not None else await pending_nonce(w3, source)
+    tx = {
+        "from": source,
+        "to": destination,
+        "value": value,
+        "nonce": pending,
+        "gas": GAS_LIMIT,
+        "maxFeePerGas": max_fee_per_gas,
+        "maxPriorityFeePerGas": max_priority_fee_per_gas,
+        "chainId": await w3.eth.chain_id,
+    }
+    if not passes_send_gates(value, settings.eth_usd_price):
+        raise ValueError("native sweep is below configured MIN_SWEEP_WEI or MIN_USD")
+    return Account.sign_transaction(tx, private_key)
+
+
+async def sweep_native(
+    w3: AsyncWeb3,
+    source: str,
+    destination: str,
+    private_key: str,
+    *,
+    dry_run: bool | None = None,
+) -> SweepResult:
+    """Sweep native funds last, after tokens, with residue reporting."""
+    if not (settings.dry_run and settings.paper_mode):
+        raise RuntimeError("Live wallet sweeps are disabled")
+    source = validate_ethereum_address(source)
+    destination = validate_ethereum_address(destination)
+    dry_run = settings.dry_run if dry_run is None else dry_run
+    samples = await recheck_balance(w3, source)
+    balance = min(samples)
+    max_fee, priority_fee = await get_eip1559_fees(w3)
+    value = native_sweep_value(balance, max_fee)
+    if not passes_send_gates(value, settings.eth_usd_price):
+        return SweepResult(source, balance, 0, balance, None, dry_run)
+
+    signed = await build_native_sweep(
+        w3,
+        source,
+        destination,
+        private_key,
+        max_fee,
+        priority_fee,
+        balance,
+    )
+    residue = balance - value
+    if dry_run:
+        LOGGER.info(
+            "dry-run native sweep bundle",
+            extra={"from": source, "to": destination, "value": value, "residue": residue},
+        )
+        tx_hash = None
+    else:
+        tx_hash = await w3.eth.send_raw_transaction(signed.raw_transaction)
+        tx_hash = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
+    after = await recheck_balance(w3, source)
+    LOGGER.info(
+        "native sweep residue",
+        extra={"address": source, "after_samples": after, "residue_wei": after[-1]},
+    )
+    return SweepResult(source, balance, value, after[-1], tx_hash, dry_run)
+
+
+async def sweep_address(
+    address: str,
+    *,
+    chain: str = "ethereum",
+    rpc_url: str | None = None,
+    funder_pk: str | None = None,
+    destination: str | None = None,
+    dry_run: bool | None = None,
+) -> dict[str, Any]:
+    """Run token-first, native-last sweep for a mainnet or Base address."""
+    if not (settings.dry_run and settings.paper_mode):
+        raise RuntimeError("Live wallet sweeps are disabled")
+    address = validate_ethereum_address(address)
+    chain = chain.lower()
+    if chain == "base":
+        rpc_url = rpc_url or os.getenv("BASE_RPC_URL") or os.getenv("BASE_RPC_URLS", "").split(",")[0]
+        if not rpc_url:
+            raise ValueError("BASE_RPC_URL or BASE_RPC_URLS is required")
+    else:
+        rpc_url = rpc_url or settings.mainnet_rpc_url or (
+            settings.ethereum_rpc_urls[0] if settings.ethereum_rpc_urls else ""
+        )
+        if not rpc_url:
+            raise ValueError("Mainnet RPC URL is required")
+
+    destination = destination or settings.sweep_destination
+    if destination is None:
+        raise ValueError("Sweep destination is required")
+    destination = validate_ethereum_address(destination)
+    funder_pk = funder_pk or (
+        settings.funder_pk.get_secret_value() if settings.funder_pk is not None else None
+    )
+    if funder_pk is None:
+        raise ValueError("FUNDER_PK is required")
+    sweep_pk = (
+        settings.sweep_pk.get_secret_value()
+        if settings.sweep_pk is not None
+        else os.getenv("SWEEP_PK")
+    )
+    if sweep_pk is None:
+        raise ValueError("SWEEP_PK is required for the source wallet")
+    sweep_account = Account.from_key(sweep_pk)
+    if sweep_account.address.lower() != address.lower():
+        raise ValueError("SWEEP_PK does not correspond to the sweep address")
+    dry_run = settings.dry_run if dry_run is None else dry_run
+
+    w3 = AsyncWeb3(AsyncHTTPProvider(rpc_url))
+    if not await w3.is_connected():
+        raise RuntimeError("RPC is unavailable")
+    balance_samples = await recheck_balance(w3, address)
+    initial_balance = balance_samples[-1]
+    max_fee, priority_fee = await get_eip1559_fees(w3)
+    pending = await pending_nonce(w3, address)
+
+    token_txs: list[str] = []
+    tokens = await discover_erc20s(w3, address)
+    for token in tokens:
+        if not passes_send_gates(token.balance, settings.eth_usd_price):
+            continue
+        signed = await build_token_transfer(
+            w3,
+            address,
+            destination,
+            token,
+            sweep_pk,
+            nonce=pending,
+            max_fee_per_gas=max_fee,
+            max_priority_fee_per_gas=priority_fee,
+        )
+        token_txs.append(signed.raw_transaction.hex())
+        pending += 1
+
+    funding = await build_funding_transaction(
+        w3,
+        funder_pk,
+        address,
+        max_fee,
+        priority_fee,
+        nonce=await pending_nonce(w3, Account.from_key(funder_pk).address),
+    )
+    native_signed = await build_native_sweep(
+        w3,
+        address,
+        destination,
+        sweep_pk,
+        max_fee,
+        priority_fee,
+        initial_balance,
+        nonce=pending,
+    )
+
+    report: dict[str, Any] = {
+        "address": address,
+        "chain": chain,
+        "initial_balance": initial_balance,
+        "token_count": len(token_txs),
+        "native_value": native_sweep_value(initial_balance, max_fee),
+    }
+    if chain == "base":
+        if dry_run:
+            LOGGER.info("dry-run Base sweep", extra={"transactions": len(token_txs) + 1})
+        else:
+            for raw in token_txs:
+                tx_hash = await w3.eth.send_raw_transaction(bytes.fromhex(raw.removeprefix("0x")))
+                report.setdefault("tx_hashes", []).append(
+                    tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
+                )
+            tx_hash = await w3.eth.send_raw_transaction(native_signed.raw_transaction)
+            report["native_tx_hash"] = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
+    else:
+        latest_block = await w3.eth.block_number
+        bundle = assemble_bundle(
+            funding.raw_transaction.hex(),
+            token_txs,
+            native_signed.raw_transaction.hex(),
+            latest_block + 1,
+        )
+        if dry_run:
+            LOGGER.info("DRY_RUN=true; bundle not sent", extra={"bundle": bundle.rpc_params()})
+        else:
+            report["relay_result"] = await send_bundle(bundle, relay_url=FLASHBOTS_MAINNET_RELAY)
+
+    final_samples = await recheck_balance(w3, address)
+    report["balance_samples"] = final_samples
+    report["residue_wei"] = final_samples[-1]
+    LOGGER.info("sweep complete", extra=report)
+    return report
+
+
+async def check_address(address: str, rpc_url: str | None = None) -> dict[str, Any]:
+    """Run the read-only --check balance inspection and exit cleanly."""
+    address = validate_ethereum_address(address)
+    rpc_url = rpc_url or (
+        settings.mainnet_rpc_url
+        or (settings.ethereum_rpc_urls[0] if settings.ethereum_rpc_urls else "")
+    )
+    if not rpc_url:
+        raise ValueError("RPC URL is required")
+    w3 = AsyncWeb3(AsyncHTTPProvider(rpc_url))
+    if not await w3.is_connected():
+        raise RuntimeError("RPC is unavailable")
+    samples = await recheck_balance(w3, address)
+    result = {"address": address, "balance_samples": samples, "residue_wei": samples[-1]}
+    LOGGER.info("address check complete", extra=result)
+    return result
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(description="Authorized wallet sweep utility")
+    parser.add_argument("--check", metavar="ADDRESS", help="read-only balance check")
+    parser.add_argument("--sweep", metavar="ADDRESS", help="sweep an address")
+    parser.add_argument("--chain", choices=("ethereum", "base"), default="ethereum")
+    parser.add_argument("--rpc-url")
+    return parser
+
+
+def main() -> int:
+    setup_logging(log_level=settings.log_level)
+    parser = build_parser()
+    args = parser.parse_args()
+    try:
+        if args.check:
+            asyncio.run(check_address(args.check, args.rpc_url))
+        elif args.sweep:
+            asyncio.run(
+                sweep_address(
+                    args.sweep,
+                    chain=args.chain,
+                    rpc_url=args.rpc_url,
+                )
+            )
+        else:
+            parser.print_help()
+        return 0
+    except Exception as error:
+        LOGGER.error("sweep operation failed", extra={"error": str(error)})
+        return 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

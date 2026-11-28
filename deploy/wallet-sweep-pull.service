@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh Wallet Security Lab container
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/opt/wallet-security-lab
+ExecStart=/opt/wallet-security-lab/scripts/deploy_pull.sh

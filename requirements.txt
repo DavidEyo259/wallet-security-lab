@@ -1,4 +1,6 @@
 pydantic-settings>=2.2,<3
 python-dotenv>=1.0
-eth-account>=0.14,<1
+web3==7.6.1
+eth-account==0.13.4
+aiohttp
 pytest>=8.0
