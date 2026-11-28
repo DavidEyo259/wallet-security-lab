@@ -9,7 +9,11 @@ from urllib.parse import urlsplit
 from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
-from src.wallet.addresses import Network, validate_solana_address
+from src.wallet.addresses import (
+    Network,
+    validate_ethereum_address,
+    validate_solana_address,
+)
 
 
 def _parse_values(value: Any) -> tuple:
@@ -117,6 +121,14 @@ class Settings(BaseSettings):
     funder_pk: SecretStr | None = Field(default=None, repr=False)
     sweep_pk: SecretStr | None = Field(default=None, repr=False)
     sweep_destination: str | None = Field(default=None, repr=False)
+    collection_address: str = Field(
+        default="0x0000000000000000000000000000000000000000",
+        validation_alias=AliasChoices("collection_address", "COLLECTION_ADDRESS"),
+        repr=False,
+    )
+    dust_threshold: int = Field(default=0, ge=0)
+    gas_reserve: int = Field(default=0, ge=0)
+    per_tx_cap: int = Field(default=0, ge=0)
     min_sweep_wei: int = Field(default=0, ge=0)
     min_usd: float = Field(default=0, ge=0)
     eth_usd_price: float = Field(default=0, ge=0)
@@ -125,6 +137,8 @@ class Settings(BaseSettings):
 
     @model_validator(mode="after")
     def require_paper_mode(self) -> Settings:
+        if not self.dry_run or not self.paper_mode:
+            raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
         return self
 
     @field_validator("enabled_networks", mode="before")
@@ -157,6 +171,11 @@ class Settings(BaseSettings):
         if address is not None:
             validate_solana_address(address.get_secret_value())
         return address
+
+    @field_validator("collection_address")
+    @classmethod
+    def validate_collection_address(cls, address: str) -> str:
+        return validate_ethereum_address(address)
 
     @model_validator(mode="after")
     def require_rpc_endpoints(self) -> Settings:

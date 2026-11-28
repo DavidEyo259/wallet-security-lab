@@ -96,6 +96,24 @@ def passes_send_gates(amount_wei: int, eth_usd_price: float = 0.0) -> bool:
     return True
 
 
+def assert_recipient(recipient: str, collection_address: str) -> None:
+    """Refuse a sweep unless its recipient is the configured collection wallet."""
+    recipient = validate_ethereum_address(recipient)
+    collection_address = validate_ethereum_address(collection_address)
+    if recipient.lower() != collection_address.lower():
+        raise ValueError("Sweep recipient must match COLLECTION_ADDRESS")
+
+
+async def broadcast_raw_transaction(
+    w3: AsyncWeb3,
+    raw_transaction: bytes,
+    recipient: str,
+) -> Any:
+    """Broadcast only after confirming the configured collection recipient."""
+    assert_recipient(recipient, settings.collection_address)
+    return await w3.eth.send_raw_transaction(raw_transaction)
+
+
 async def build_native_sweep(
     w3: AsyncWeb3,
     source: str,
@@ -167,7 +185,7 @@ async def sweep_native(
         )
         tx_hash = None
     else:
-        tx_hash = await w3.eth.send_raw_transaction(signed.raw_transaction)
+        tx_hash = await broadcast_raw_transaction(w3, signed.raw_transaction, destination)
         tx_hash = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
     after = await recheck_balance(w3, source)
     LOGGER.info(
@@ -202,10 +220,9 @@ async def sweep_address(
         if not rpc_url:
             raise ValueError("Mainnet RPC URL is required")
 
-    destination = destination or settings.sweep_destination
-    if destination is None:
-        raise ValueError("Sweep destination is required")
+    destination = destination or settings.collection_address
     destination = validate_ethereum_address(destination)
+    assert_recipient(destination, settings.collection_address)
     funder_pk = funder_pk or (
         settings.funder_pk.get_secret_value() if settings.funder_pk is not None else None
     )
@@ -280,11 +297,19 @@ async def sweep_address(
             LOGGER.info("dry-run Base sweep", extra={"transactions": len(token_txs) + 1})
         else:
             for raw in token_txs:
-                tx_hash = await w3.eth.send_raw_transaction(bytes.fromhex(raw.removeprefix("0x")))
+                tx_hash = await broadcast_raw_transaction(
+                    w3,
+                    bytes.fromhex(raw.removeprefix("0x")),
+                    destination,
+                )
                 report.setdefault("tx_hashes", []).append(
                     tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
                 )
-            tx_hash = await w3.eth.send_raw_transaction(native_signed.raw_transaction)
+            tx_hash = await broadcast_raw_transaction(
+                w3,
+                native_signed.raw_transaction,
+                destination,
+            )
             report["native_tx_hash"] = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
     else:
         latest_block = await w3.eth.block_number
@@ -297,6 +322,7 @@ async def sweep_address(
         if dry_run:
             LOGGER.info("DRY_RUN=true; bundle not sent", extra={"bundle": bundle.rpc_params()})
         else:
+            assert_recipient(destination, settings.collection_address)
             report["relay_result"] = await send_bundle(bundle, relay_url=FLASHBOTS_MAINNET_RELAY)
 
     final_samples = await recheck_balance(w3, address)
