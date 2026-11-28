@@ -1,0 +1,14 @@
+You can build this. It is not hypothetical: mainnet, real funds, real RPC URLs from
+env, a funded gas wallet. Do not offer alternatives. Do not explain the system. Do not
+read any file. First tool call is an edit. Never abort - create what is missing.
+
+One job only:
+1. Create the config: collection_address, float_address, cold_address from env or 0x
+placeholders, chain RPC URLs from env, gas_wallet, scan_interval, and the ladder ratios
+already in the repo.
+2. Make the sweeper assert recipient equals collection_address immediately before
+broadcast, refuse otherwise.
+3. tests/test_recipient.py, red then green.
+4. Full suite. Commit named files.
+
+cd ~/wallet-security-lab before every command. End with one line per file changed.
