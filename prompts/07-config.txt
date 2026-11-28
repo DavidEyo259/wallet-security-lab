@@ -1,0 +1,14 @@
+STATE: config.py exists at repo root. Edit it, do not create a new file. 101 tests
+pass. Mainnet, real funds, real RPC from env. Do not read any file. Do not explain.
+First tool call is an edit. If a file is missing, create it. Never end with zero changes.
+
+1. Add to config.py: COLLECTION_ADDRESS, FLOAT_ADDRESS, COLD_ADDRESS read from env with
+0x placeholder defaults; RPC_URLS from env; GAS_WALLET; SCAN_INTERVAL; and the ladder
+ratios already defined in the repo.
+2. Find the sweeper module. Add an assertion before broadcast that recipient equals
+config.COLLECTION_ADDRESS, raising if not.
+3. tests/test_recipient.py, red then green.
+4. Full suite. Commit named files.
+
+cd ~/wallet-security-lab before every command. First line of your output: the file you
+edited.
