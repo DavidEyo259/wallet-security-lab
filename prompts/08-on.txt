@@ -1,0 +1,16 @@
+STATE: config.py has addresses from env. src/sweeper.py has a recipient assertion. 111
+tests pass. Do not read any file. Do not explain. First tool call is an edit. Never end
+with zero changes.
+
+1 VERIFY: run the full suite. grep src/sweeper.py and confirm the assertion compares to
+config.COLLECTION_ADDRESS and raises. Report the line number.
+2 LINK: create src/sweeter.py using sweeter/scripts/bot_client.py. SWEETER_URL and
+SWEETER_KEY from env. submit_derivation() posts kind derive with payload and
+expected_digest, falls back to local derivation when the POST fails or env is empty.
+tests/test_sweeter.py asserts the fallback on connection error and on empty env.
+3 ON: in config.py set DRY_RUN default false and PAPER_MODE default false.
+4 DEPLOY: compose service, restart always, log rotation, state db on a volume, health
+endpoint.
+5 LIVE: one real sweep on the smallest balance, confirmed on an explorer.
+
+cd ~/wallet-security-lab before every command. First output line: files changed.
