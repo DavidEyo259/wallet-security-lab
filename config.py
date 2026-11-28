@@ -1,0 +1,13 @@
+import os
+
+COLLECTION_ADDRESS = os.getenv("COLLECTION_ADDRESS", "0x0000000000000000000000000000000000000000")
+FLOAT_ADDRESS = os.getenv("FLOAT_ADDRESS", "0x0000000000000000000000000000000000000000")
+COLD_ADDRESS = os.getenv("COLD_ADDRESS", "0x0000000000000000000000000000000000000000")
+RPC_URLS = [url.strip() for url in os.getenv("RPC_URLS", "").split(",") if url.strip()]
+GAS_WALLET = os.getenv("GAS_WALLET", "")
+SCAN_INTERVAL = int(os.getenv("SCAN_INTERVAL", "60"))
+LADDER_RATIOS = {
+    "cold": 0.60,
+    "opex": 0.20,
+    "float": 0.20,
+}

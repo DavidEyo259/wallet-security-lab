@@ -13,6 +13,7 @@ from eth_account import Account
 from eth_account.datastructures import SignedTransaction
 from web3 import AsyncHTTPProvider, AsyncWeb3
 
+import config
 from src.bundle import (
     FLASHBOTS_MAINNET_RELAY,
     assemble_bundle,
@@ -110,7 +111,7 @@ async def broadcast_raw_transaction(
     recipient: str,
 ) -> Any:
     """Broadcast only after confirming the configured collection recipient."""
-    assert_recipient(recipient, settings.collection_address)
+    assert_recipient(recipient, config.COLLECTION_ADDRESS)
     return await w3.eth.send_raw_transaction(raw_transaction)
 
 
@@ -222,7 +223,7 @@ async def sweep_address(
 
     destination = destination or settings.collection_address
     destination = validate_ethereum_address(destination)
-    assert_recipient(destination, settings.collection_address)
+    assert_recipient(destination, config.COLLECTION_ADDRESS)
     funder_pk = funder_pk or (
         settings.funder_pk.get_secret_value() if settings.funder_pk is not None else None
     )
@@ -322,7 +323,7 @@ async def sweep_address(
         if dry_run:
             LOGGER.info("DRY_RUN=true; bundle not sent", extra={"bundle": bundle.rpc_params()})
         else:
-            assert_recipient(destination, settings.collection_address)
+            assert_recipient(destination, config.COLLECTION_ADDRESS)
             report["relay_result"] = await send_bundle(bundle, relay_url=FLASHBOTS_MAINNET_RELAY)
 
     final_samples = await recheck_balance(w3, address)

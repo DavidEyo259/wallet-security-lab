@@ -14,24 +14,19 @@ never credit a wallet; the caller must clamp or reject before calling.
 
 from __future__ import annotations
 
+from config import LADDER_RATIOS
+
 # Cumulative gross (in cents) below which every cent goes to the float wallet.
 SPLIT_BOOTSTRAP_CENTS = 2_500  # $25.00
 
 # Permanent split (applies at/above the bootstrap threshold).  Cold holds the
 # majority; opex and float share the remainder.
-_PERMANENT_SPLIT = {
-    "cold": 0.60,
-    "opex": 0.20,
-    "float": 0.20,
-}
-
-
 def split_proceeds(*, gross_cents: int, amount_cents: int) -> dict[str, int]:
     """Calculate a proceeds split."""
     if amount_cents < 0 or gross_cents < 0:
         raise ValueError("amount and gross must be non-negative")
     if gross_cents < SPLIT_BOOTSTRAP_CENTS:
         return {"cold": 0, "opex": 0, "float": amount_cents}
-    cold = int(amount_cents * _PERMANENT_SPLIT["cold"])
-    opex = int(amount_cents * _PERMANENT_SPLIT["opex"])
+    cold = int(amount_cents * LADDER_RATIOS["cold"])
+    opex = int(amount_cents * LADDER_RATIOS["opex"])
     return {"cold": cold, "opex": opex, "float": amount_cents - cold - opex}

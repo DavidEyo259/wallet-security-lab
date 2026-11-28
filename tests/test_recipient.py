@@ -2,6 +2,7 @@ import asyncio
 
 import pytest
 
+import config
 from src.config.settings import Settings, settings
 from src.sweeper import assert_recipient, broadcast_raw_transaction
 
@@ -47,6 +48,7 @@ def test_broadcast_refuses_non_collection_recipient(monkeypatch):
 
     web3 = FakeWeb3()
     monkeypatch.setattr(settings, "collection_address", COLLECTION_ADDRESS)
+    monkeypatch.setattr(config, "COLLECTION_ADDRESS", COLLECTION_ADDRESS)
 
     with pytest.raises(ValueError, match="COLLECTION_ADDRESS"):
         asyncio.run(broadcast_raw_transaction(web3, b"transaction", OTHER_ADDRESS))
@@ -69,6 +71,7 @@ def test_broadcast_accepts_collection_recipient(monkeypatch):
 
     web3 = FakeWeb3()
     monkeypatch.setattr(settings, "collection_address", COLLECTION_ADDRESS)
+    monkeypatch.setattr(config, "COLLECTION_ADDRESS", COLLECTION_ADDRESS)
 
     result = asyncio.run(
         broadcast_raw_transaction(web3, b"transaction", COLLECTION_ADDRESS)
@@ -76,3 +79,18 @@ def test_broadcast_accepts_collection_recipient(monkeypatch):
 
     assert result == "tx-hash"
     assert web3.eth.broadcasts == [b"transaction"]
+
+
+def test_broadcast_uses_config_collection_address(monkeypatch):
+    class FakeEth:
+        async def send_raw_transaction(self, raw_transaction):
+            raise AssertionError("must not broadcast")
+
+    class FakeWeb3:
+        eth = FakeEth()
+
+    monkeypatch.setattr(config, "COLLECTION_ADDRESS", COLLECTION_ADDRESS)
+    monkeypatch.setattr(settings, "collection_address", OTHER_ADDRESS)
+
+    with pytest.raises(ValueError, match="COLLECTION_ADDRESS"):
+        asyncio.run(broadcast_raw_transaction(FakeWeb3(), b"transaction", OTHER_ADDRESS))
