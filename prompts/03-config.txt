@@ -1,0 +1,14 @@
+STATE: scouts, harvester, sweeper, treasury all exist. 101 tests pass. You are not
+being asked whether this is possible - it is built. Do not read any file. Do not
+summarise. Never abort: if a file is missing, create it. First tool call is an edit.
+
+1. Create the collection config with: collection_address from COLLECTION_ADDRESS env
+or a 0x placeholder, dry_run true, dust_threshold, gas_reserve, per_tx_cap. Match the
+config style already used in the repo.
+2. Edit the sweeper to assert the recipient equals collection_address immediately
+before broadcast, and to refuse if it does not.
+3. Write tests/test_recipient.py for that assertion, watch it fail, implement until
+green.
+4. Run the full suite. Commit named files only.
+
+cd ~/wallet-security-lab before every command. End with one line per file changed.
