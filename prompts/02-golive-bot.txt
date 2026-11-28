@@ -1,0 +1,55 @@
+STATE: scouts, harvester, sweeper, and the treasury ladder already exist and 101 tests
+pass. Do not re-derive the design. The flow is scan, find, sweep, transfer to one
+collection address. This run configures it, proves it in dry-run, then enables it.
+
+Every command starts with cd ~/wallet-security-lab. State why before each command.
+Zero changes is a failure. First tool call is an edit. Commit named files only, never
+.env or keys. If a stage is already satisfied, verify and skip.
+
+1 PREFLIGHT
+Suite green, config file present, collection address set. Abort loudly otherwise.
+
+2 CONFIG
+Collection address, chain RPC endpoints, dust threshold, gas reserve, per-tx sweep cap,
+dry-run flag. Assert the recipient used by the sweeper equals the configured address
+before any broadcast - wrong-recipient is the one unrecoverable failure.
+
+3 STAGE VERIFY
+Run scouts, harvester, sweeper, and treasury individually in dry-run. Each must produce
+output and exit 0. Fix what doesn't.
+
+4 END TO END DRY
+Full chain with dry-run on: scan, find, sweep, transfer, ladder split. Assert stage
+ordering, assert only the allowlisted address receives, assert native is swept before
+tokens so gas exists.
+
+5 SAFETY
+Per-tx cap, gas ceiling, idempotency so a re-run cannot double-sweep, nonce handling,
+retry with backoff, error budget that halts instead of looping. Tests for each.
+
+6 TURN ON
+Supervisor with restart policy, health endpoint, metrics counters per stage. All
+components enabled.
+
+7 DEPLOY
+Dockerfile and compose service with restart always, log rotation, state db on a
+persistent volume, backup script with retention.
+
+8 SWEETER LINK
+Sweeper submits heavy derivation to the sweeter fleet via POST /units using the client
+from sweeter/scripts/bot_client.py, with local derivation as fallback when the fleet is
+down. Fleet URL and key from env. Test that a fleet outage falls back instead of
+stalling.
+
+9 GO LIVE
+One real sweep, smallest balance available, dry-run off, watched to completion and
+confirmed on a block explorer. Then leave all components running.
+
+10 RUNBOOK
+BOT-RUNBOOK.md: start, stop, drain, rotate RPC, rotate address, recover a stuck nonce,
+restore state, and the exact check that the recipient address is still correct.
+
+DONE: suite green, dry chain passes in order, recipient assertion in place, all
+components running, one real sweep confirmed, fleet fallback proven, runbook written.
+
+End with one summary: stages, test count, the real sweep tx hash, and anything left.
