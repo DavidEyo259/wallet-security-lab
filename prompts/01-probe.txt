@@ -1,0 +1,14 @@
+STATE: PROGRESS.md holds an inventory and 10 phases. Harness is committed. Do not
+re-read the repo. This is a small scoped probe.
+
+Build scripts/derive.py: read a 12 or 24 word mnemonic from stdin, derive the first 5
+addresses for m/44/60/0/0 and the first 3 for m/84/0/0/0. Print index, path, address.
+Derivation only - no RPC, no balances, no sweeping. Use an existing dependency if one
+is present, add one only if not.
+
+HARD RULES: zero changes is a failure. First tool call is an edit to
+tests/test_derive.py. Use the hardhat mnemonic test test test test test test test test
+test test test junk; assert index 0 equals 0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266,
+assert all EVM indices share one address space, assert the BTC path yields bc1.
+Implement until green. Commit named files only. cd ~/wallet-security-lab before every
+command.
