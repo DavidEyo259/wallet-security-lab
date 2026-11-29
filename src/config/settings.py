@@ -135,7 +135,7 @@ class Settings(BaseSettings):
     rebroadcast_blocks: int = Field(default=25, ge=1, le=255)
     mainnet_rpc_url: str | None = Field(default=None, repr=False)
 
-    #@model_validator(mode="after")
+    @model_validator(mode="after")
     def require_paper_mode(self) -> Settings:
         if not self.dry_run or not self.paper_mode:
             raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
@@ -177,7 +177,7 @@ class Settings(BaseSettings):
     def validate_collection_address(cls, address: str) -> str:
         return validate_ethereum_address(address)
 
-    #@model_validator(mode="after")
+    @model_validator(mode="after")
     def require_rpc_endpoints(self) -> Settings:
         if self.enabled_networks is None:
             return self
