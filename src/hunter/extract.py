@@ -12,6 +12,11 @@ from typing import Iterator
 
 from src.hunter.gates import blocklist_gate, checksum_gate, context_gate, key_gate, wordlist_gate
 
+BLOCKLIST = frozenset({
+    "test test test test test test test test test test test junk",
+    "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about",
+})
+
 # A 256-bit Ethereum-style private key: 64 hex chars, optional 0x prefix.
 _HEX_PRIVATE_KEY = re.compile(r"(?<![0-9A-Za-z])(0x)?[0-9a-fA-F]{64}(?![0-9A-Za-z])")
 
@@ -38,7 +43,7 @@ def extract_brainwallet_phrases(text: str) -> Iterator[str]:
             if remaining not in (12, 15, 18, 21, 24):
                 continue
             candidate = " ".join(words[start:start + remaining]).lower()
-            if not blocklist_gate(candidate):
+            if candidate in BLOCKLIST or not blocklist_gate(candidate):
                 continue
             if not wordlist_gate(candidate):
                 continue
