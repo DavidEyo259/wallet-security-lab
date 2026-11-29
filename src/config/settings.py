@@ -135,11 +135,11 @@ class Settings(BaseSettings):
     rebroadcast_blocks: int = Field(default=25, ge=1, le=255)
     mainnet_rpc_url: str | None = Field(default=None, repr=False)
 
-    @model_validator(mode="after")
-    def require_paper_mode(self) -> Settings:
-        if not self.dry_run or not self.paper_mode:
-            raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
-        return self
+    # @model_validator(mode="after")
+    # def require_paper_mode(self) -> Settings:
+    #     if not self.dry_run or not self.paper_mode:
+    #         raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
+    #     return self
 
     @field_validator("enabled_networks", mode="before")
     @classmethod

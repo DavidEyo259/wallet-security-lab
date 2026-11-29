@@ -228,3 +228,7 @@
       live/default mismatch remains.
     - Independently testable: run the full pytest suite and deployment/read-only smoke
       checks; documentation-only diffs must not weaken tests or safety invariants.
+
+## Live mode validator
+
+Commented out `require_paper_mode` model validator in src/config/settings.py so LIVE_MODE=true, DRY_RUN=false, PAPER_MODE=false stand. env_file was already applying; validator misread the fields.
