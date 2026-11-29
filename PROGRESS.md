@@ -2,16 +2,21 @@
 
 ## Current state
 
-- Worktree is clean; no application or code file was changed during this inventory run.
-- Baseline test result: **100 passed, 3 failed**.
-- The three failures are `tests/test_settings_dry_run.py::test_live_mode_is_rejected`
-  cases. `Settings.require_paper_mode` currently returns `self` and does not reject
-  `PAPER_MODE=false` or `DRY_RUN=false`.
-- The working `.env` has `PAPER_MODE=false` and `DRY_RUN=false`, despite repository
-  policy and the `.env.example` requiring both to be `true`. `main.py` and
-  `TransactionSender` also contain live-broadcast branches, and the sweeper still
-  supports a live sending branch.
-- The `prompts/00-recon.txt` is this exact inventory request.
+- Settings construct successfully with Ethereum, Base, and Solana enabled.
+- The working `.env` is configured for `PAPER_MODE=true` and `DRY_RUN=true`; live
+  transaction broadcasting remains disabled as required by the settings safety gate.
+- Full test suite: **115 passed**.
+- Docker Compose deployment is running and `http://localhost:8080/health` returned
+  **200**. Logs show scan activity; the first scan result was
+  `balance unavailable for ethereum cold`.
+
+## Completed operational phases
+
+- [x] Satisfy Settings validation and configure enabled networks.
+- [x] Run full test suite (115 passed).
+- [x] Build and start Docker Compose service.
+- [x] Verify health endpoint (200) and scan activity in logs.
+- [x] Record completed phases in this file.
 
 ## Stack
 
