@@ -73,3 +73,42 @@ def test_unprefixed_hex_key_requires_private_key_label():
     assert not key_gate("wallet value", key)
     assert key_gate("PRIVATE_KEY=02" + "00" * 31, "02" * 32)
     assert list(extract.extract_ethereum_private_keys(key)) == []
+
+
+def test_rejection_counters_are_emitted(caplog):
+    from src.hunter import gates
+
+    gates.reset_metrics()
+    with caplog.at_level("INFO", logger="src.hunter.gates"):
+        assert not wordlist_gate("this is ordinary prose with twelve words in it")
+        assert not context_gate("legal winner thank year wave sausage worth useful legal winner thank yellow", 0)
+        assert not checksum_gate("legal winner thank year wave sausage worth useful legal winner thank blue")
+        assert not blocklist_gate("test test test test test test test test test test test junk")
+        gates.log_metrics()
+
+    reasons = {r.split("reason=")[1].split()[0] for r in caplog.messages if "reason=" in r}
+    assert {"not-wordlist", "no-context", "bad-checksum", "blocklisted"} <= reasons
+    assert gates.METRICS == {
+        "not-wordlist": 1,
+        "no-context": 1,
+        "bad-checksum": 1,
+        "blocklisted": 1,
+    }
+
+
+def test_blocklist_lives_in_a_file_not_inline():
+    from src.hunter import gates
+
+    assert gates.BLOCKLIST_PATH.exists()
+    entries = gates.BLOCKLIST_PATH.read_text().splitlines()
+    assert "test test test test test test test test test test test junk" in entries
+    assert any(line.startswith("abandon abandon") for line in entries)
+
+
+def test_bip39_wordlist_is_resolved_from_installed_package():
+    from src.hunter import gates
+
+    words = gates._wordlist_order()
+    assert len(words) == 2048
+    assert words[0] == "abandon"
+

@@ -5,7 +5,7 @@ from typing import Iterable
 from src.blockchain.chains import ChainAccess
 from src.hunter import extract, patterns, validate
 from src.hunter.candidates import CandidateWatchList
-from src.hunter.gates import METRICS
+from src.hunter.gates import METRICS, log_metrics
 from src.scout.github import potential_leak_events, GithubError
 from src.scout.web import scan_websites
 from src.scout.blockchain import scan_all_networks
@@ -71,5 +71,5 @@ def run_full_scan(
         "harvest": run_harvest_scan(texts),
         "blockchain": run_blockchain_scan(chain_access, addresses_by_network or {}),
     }
-    LOGGER.info("full scan complete")
+    LOGGER.info("full scan complete", extra={"gate_metrics": dict(log_metrics())})
     return report
