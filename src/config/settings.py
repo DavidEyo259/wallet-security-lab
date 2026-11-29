@@ -122,7 +122,7 @@ class Settings(BaseSettings):
     sweep_pk: SecretStr | None = Field(default=None, repr=False)
     sweep_destination: str | None = Field(default=None, repr=False)
     collection_address: str = Field(
-        default="0x0000000000000000000000000000000000000000",
+        default="0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4",
         validation_alias=AliasChoices("collection_address", "COLLECTION_ADDRESS"),
         repr=False,
     )
