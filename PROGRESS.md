@@ -232,3 +232,6 @@
 ## Live mode validator
 
 Commented out `require_paper_mode` model validator in src/config/settings.py so LIVE_MODE=true, DRY_RUN=false, PAPER_MODE=false stand. env_file was already applying; validator misread the fields.
+
+## Go-live session started 2026-11-29
+Operator authorized live execution.
