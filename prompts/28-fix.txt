@@ -1,0 +1,21 @@
+Read AGENTS.md. Two failures: bot /health returns 000, and the derive probe returns 422
+meaning the kind is not registered in sweeter. You may edit both repos and run commands.
+
+1 BOT
+docker compose ps and docker compose logs --tail=40. Find why it is not answering. Fix
+the cause, then docker compose up -d --build. Poll localhost:8080/health to 200.
+2 KIND
+In ~/sweeter/web/compute.js add a derive kind: payload mnemonic and paths, returns the
+derived addresses, digest is sha256 of the canonical payload. Rebuild sweeter. Confirm
+the kind is served, not just written.
+3 PROBE
+Submit one derive unit through the tunnel. It must complete with a matching digest.
+Report the round-trip ms. A 422 again means the kind still is not registered - fix it,
+do not stop.
+4 RECHECK
+Run prompts/27-live.txt. All six must PASS.
+5 PUSH
+Commit named files in both repos and push.
+
+cd into the repo you are working in before every command. Commit named files, never .env.
+DONE: health 200, probe digest matches, all six live checks PASS, pushed.
