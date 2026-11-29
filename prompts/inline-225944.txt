@@ -1,0 +1,1 @@
+In ~/sweeter/web/compute.js add a derive kind: payload mnemonic and paths, returns derived addresses, digest is sha256 of canonical payload. Rebuild sweeter with docker compose up -d --build. Submit one derive unit through the tunnel and report the digest match. If it 422s again the kind is not registered - fix it, do not stop.
