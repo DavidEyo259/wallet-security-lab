@@ -115,6 +115,7 @@ class Settings(BaseSettings):
     max_concurrent_requests: int = Field(default=10, ge=1, le=100)
     max_retries: int = Field(default=3, ge=0, le=10)
     max_response_bytes: int = Field(default=1_048_576, ge=1024, le=104_857_600)
+    live_mode: bool = Field(default=True, repr=False)
     dry_run: bool = Field(default=True, repr=False)
     paper_mode: bool = Field(default=True, repr=False)
     opex_sol_address: SecretStr | None = Field(default=None, repr=False)
