@@ -1,0 +1,27 @@
+STATE: .env is written correctly with LIVE_MODE true, dry and paper false, address and
+RPC keys. The only failure is a missing web3 module in .venv. settings.py had a syntax
+break from a bad sed. Read only the file you are editing. First tool call is an edit.
+Never end with zero changes. Never abort - create or install what is missing.
+
+HARD RULES
+- Every python and pip call is .venv/bin/. Never python3. pytest only.
+- cd ~/wallet-security-lab before every command. Commit named files only, never .env.
+
+1 DEPS
+.venv/bin/pip install -q -r requirements.txt if it exists, else install web3
+pydantic-settings pytest eth-account. Verify with .venv/bin/python -c "import web3".
+2 SYNTAX
+.venv/bin/python -m py_compile on every file under src/. Fix every failure.
+3 SUITE
+Run the full suite. Fix every failure, one at a time, real fixes not skips.
+4 GATES
+Confirm .env still has LIVE_MODE true, DRY_RUN false, PAPER_MODE false, both RPC keys,
+three 42-character addresses. Fix if wrong.
+5 DEPLOY
+docker compose up -d --build. Confirm /health returns 200.
+6 VERIFY
+docker compose logs --tail=30 must show the scan loop running. Report the health code
+and the log line.
+
+DONE: web3 imports, py_compile clean, suite green, health 200, logs show scanning.
+End with one summary: test count, health code, files changed, commit sha.

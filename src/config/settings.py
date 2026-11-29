@@ -141,12 +141,12 @@ class Settings(BaseSettings):
             raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
         return self
 
-    #@field_validator("enabled_networks", mode="before")
+    @field_validator("enabled_networks", mode="before")
     @classmethod
     def parse_enabled_networks(cls, value: Any) -> frozenset[Network]:
         return _parse_enabled_networks(value)
 
-    #@field_validator(
+    @field_validator(
         "ethereum_rpc_urls",
         "base_rpc_urls",
         "solana_rpc_urls",
@@ -156,7 +156,7 @@ class Settings(BaseSettings):
     def parse_rpc_urls(cls, value: Any) -> tuple[str, ...]:
         return _parse_rpc_urls(value)
 
-    #@field_validator(
+    @field_validator(
         "ethereum_rpc_urls",
         "base_rpc_urls",
         "solana_rpc_urls",
@@ -165,14 +165,14 @@ class Settings(BaseSettings):
     def validate_rpc_urls(cls, endpoints: tuple[str, ...]) -> tuple[str, ...]:
         return _validate_rpc_urls(endpoints)
 
-    #@field_validator("opex_sol_address")
+    @field_validator("opex_sol_address")
     @classmethod
     def validate_optional_solana_opex(cls, address: SecretStr | None) -> SecretStr | None:
         if address is not None:
             validate_solana_address(address.get_secret_value())
         return address
 
-    #@field_validator("collection_address")
+    @field_validator("collection_address")
     @classmethod
     def validate_collection_address(cls, address: str) -> str:
         return validate_ethereum_address(address)
