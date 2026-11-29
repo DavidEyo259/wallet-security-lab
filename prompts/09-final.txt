@@ -4,7 +4,7 @@ assertion and address keys. 111 tests pass.
 HARD RULES
 - Every python call is /tmp/wallet-security-lab-venv/bin/python. Never python3. pytest
   only, never unittest discover.
-- Do not read files. Do not explain. First tool call is an edit. Never end with zero
+- Read only the file you are about to edit, nothing else. Do not explain. First tool call is an edit. Never end with zero
   changes. cd ~/wallet-security-lab before every command. Commit named files only.
 - Never abort. Create what is missing.
 
