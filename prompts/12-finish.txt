@@ -1,0 +1,29 @@
+Read AGENTS.md and PROGRESS.md. STATE: 115 tests pass, .env has addresses and RPCs,
+live mode is on. A validator rejects the config for one network with no RPC endpoint.
+Read only the file you are editing. First tool call is an edit.
+
+HARD RULES
+- A validator rejection is a TASK, not a blocker: read the field name it names, add that
+  key to .env, re-run, loop until Settings constructs. Never stop on one.
+- .venv/bin/ for every python and pip call. Never python3. pytest only.
+- cd ~/wallet-security-lab before every command. Commit named files, never .env.
+- Never end with zero changes.
+
+1 SATISFY
+Loop .venv/bin/python -c "from src.config.settings import Settings; Settings()" and add
+each missing key it names. Known: SOLANA_RPC_URLS=https://api.mainnet-beta.solana.com.
+Continue until it constructs cleanly.
+2 SUITE
+Full suite green. Real fixes only.
+3 DEPLOY
+docker compose up -d --build. Poll localhost:8080/health up to 30s for 200.
+4 VERIFY
+docker compose logs --tail=30 must show the scan loop. Report the health code and the
+first scanning line.
+5 RECORD
+Mark the completed phases in PROGRESS.md.
+6 PUSH
+Stage named files, never .env. Commit and push.
+
+DONE: Settings constructs, suite green, health 200, logs show scanning, PROGRESS.md
+updated, pushed. End with one summary: health code, test count, log line, commit sha.
