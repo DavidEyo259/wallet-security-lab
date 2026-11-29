@@ -3,12 +3,14 @@ from src.hunter.extract import BLOCKLIST, extract_brainwallet_phrases
 
 def test_hardhat_mnemonic_is_rejected():
     mnemonic = "test test test test test test test test test test test junk"
-    assert mnemonic in BLOCKLIST
-    assert (
-        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about"
-        in BLOCKLIST
+    abandon_mnemonic = (
+        "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon "
+        "abandon about"
     )
+    assert mnemonic in BLOCKLIST
+    assert abandon_mnemonic in BLOCKLIST
     assert list(extract_brainwallet_phrases("mnemonic:\n" + mnemonic)) == []
+    assert list(extract_brainwallet_phrases("recovery phrase\n" + abandon_mnemonic)) == []
 
 
 def test_normal_mnemonic_passes():

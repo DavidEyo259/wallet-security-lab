@@ -42,7 +42,7 @@ def extract_brainwallet_phrases(text: str) -> Iterator[str]:
             remaining = len(words) - start
             if remaining not in (12, 15, 18, 21, 24):
                 continue
-            candidate = " ".join(words[start:start + remaining]).lower()
+            candidate = " ".join(words[start:start + remaining]).casefold()
             if candidate in BLOCKLIST or not blocklist_gate(candidate):
                 continue
             if not wordlist_gate(candidate):
