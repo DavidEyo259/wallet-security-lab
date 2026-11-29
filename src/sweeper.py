@@ -148,6 +148,38 @@ async def build_native_sweep(
     return Account.sign_transaction(tx, private_key)
 
 
+async def prepare_funding_transaction(
+    w3: AsyncWeb3,
+    funder_private_key: str,
+    source: str,
+    source_balance: int,
+    max_fee_per_gas: int,
+    max_priority_fee_per_gas: int,
+) -> tuple[SignedTransaction | None, bool]:
+    """Return funding and whether the sweep must be skipped for lack of gas."""
+    gas_cost = GAS_LIMIT * max_fee_per_gas
+    if source_balance >= gas_cost * 3:
+        return None, False
+
+    funder_address = Account.from_key(funder_private_key).address
+    if await _get_balance(w3, funder_address) <= 0:
+        LOGGER.warning(
+            "skipping sweep; source cannot self-fund and gas wallet is empty",
+            extra={"address": source, "gas_cost": gas_cost},
+        )
+        return None, True
+
+    funding = await build_funding_transaction(
+        w3,
+        funder_private_key,
+        source,
+        max_fee_per_gas,
+        max_priority_fee_per_gas,
+        nonce=await pending_nonce(w3, funder_address),
+    )
+    return funding, False
+
+
 async def sweep_native(
     w3: AsyncWeb3,
     source: str,
@@ -247,6 +279,23 @@ async def sweep_address(
     balance_samples = await recheck_balance(w3, address)
     initial_balance = balance_samples[-1]
     max_fee, priority_fee = await get_eip1559_fees(w3)
+    funding, skip_candidate = await prepare_funding_transaction(
+        w3,
+        funder_pk,
+        address,
+        initial_balance,
+        max_fee,
+        priority_fee,
+    )
+    if skip_candidate:
+        return {
+            "address": address,
+            "chain": chain,
+            "initial_balance": initial_balance,
+            "token_count": 0,
+            "status": "skipped",
+        }
+
     pending = await pending_nonce(w3, address)
 
     token_txs: list[str] = []
@@ -267,14 +316,6 @@ async def sweep_address(
         token_txs.append(signed.raw_transaction.hex())
         pending += 1
 
-    funding = await build_funding_transaction(
-        w3,
-        funder_pk,
-        address,
-        max_fee,
-        priority_fee,
-        nonce=await pending_nonce(w3, Account.from_key(funder_pk).address),
-    )
     native_signed = await build_native_sweep(
         w3,
         address,
@@ -315,7 +356,7 @@ async def sweep_address(
     else:
         latest_block = await w3.eth.block_number
         bundle = assemble_bundle(
-            funding.raw_transaction.hex(),
+            funding.raw_transaction.hex() if funding is not None else "",
             token_txs,
             native_signed.raw_transaction.hex(),
             latest_block + 1,
