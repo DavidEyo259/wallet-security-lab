@@ -1,0 +1,12 @@
+Check only this. No fixes, no summary. Report PASS or FAIL per line and exit nonzero on
+any FAIL.
+
+1 bot container running
+2 bot /health 200
+3 cloudflared process alive and "Registered tunnel connection" in /tmp/tunnel.log
+4 sweeter /health 200 through the tunnel URL
+5 SWEETER_URL and SWEETER_KEY non-empty in .env
+6 one derive unit completes through the tunnel with a matching digest, round-trip ms
+   reported
+
+cd ~/wallet-security-lab before every command.
