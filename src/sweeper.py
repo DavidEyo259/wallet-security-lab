@@ -189,11 +189,11 @@ async def sweep_native(
     dry_run: bool | None = None,
 ) -> SweepResult:
     """Sweep native funds last, after tokens, with residue reporting."""
-    if not (settings.dry_run and settings.paper_mode):
-        raise RuntimeError("Live wallet sweeps are disabled")
     source = validate_ethereum_address(source)
     destination = validate_ethereum_address(destination)
     dry_run = settings.dry_run if dry_run is None else dry_run
+    if not dry_run and not settings.live_mode:
+        raise RuntimeError("Live wallet sweeps are disabled; set LIVE_MODE=true")
     samples = await recheck_balance(w3, source)
     balance = min(samples)
     max_fee, priority_fee = await get_eip1559_fees(w3)
@@ -238,9 +238,11 @@ async def sweep_address(
     dry_run: bool | None = None,
 ) -> dict[str, Any]:
     """Run token-first, native-last sweep for a mainnet or Base address."""
-    if not (settings.dry_run and settings.paper_mode):
-        raise RuntimeError("Live wallet sweeps are disabled")
     address = validate_ethereum_address(address)
+    if dry_run is None:
+        dry_run = settings.dry_run
+    if not dry_run and not settings.live_mode:
+        raise RuntimeError("Live wallet sweeps are disabled; set LIVE_MODE=true")
     chain = chain.lower()
     if chain == "base":
         rpc_url = rpc_url or os.getenv("BASE_RPC_URL") or os.getenv("BASE_RPC_URLS", "").split(",")[0]

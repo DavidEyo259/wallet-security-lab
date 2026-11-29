@@ -235,3 +235,12 @@ Commented out `require_paper_mode` model validator in src/config/settings.py so 
 
 ## Go-live session started 2026-11-29
 Operator authorized live execution.
+
+## Address collapse and live sweep enablement (2026-11-29)
+
+- Operator confirmed ownership of `0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4`.
+- `COLD_ETH`, `OPEX_ETH`, `FLOAT_ETH`, `COLD_BASE`, `OPEX_BASE`, `FLOAT_BASE` now all
+  resolve to that single collection address. Solana keep its separate cold/float keys.
+- `sweep_native` and `sweep_address` no longer require paper mode; live broadcasting is
+  gated on `LIVE_MODE=true` (already set in `.env`). `DRY_RUN=false` now broadcasts.
+- Full suite: **129 passed**.
