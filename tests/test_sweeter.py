@@ -8,7 +8,7 @@ from src.sweeter import submit_derivation
 
 class SubmitDerivationTests(unittest.TestCase):
     def setUp(self):
-        self.payload = {"seed": "test"}
+        self.payload = {"mnemonic": "test", "paths": []}
         self.expected_digest = "digest"
         self.local_derivation = lambda payload, digest: {
             "source": "local",

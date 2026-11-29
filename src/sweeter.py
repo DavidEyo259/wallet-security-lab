@@ -4,21 +4,33 @@ from urllib.error import URLError
 from urllib.request import Request, urlopen
 
 
+ALLOWED_KEYS = {"mnemonic", "paths"}
+
+
+def _canonical_payload(payload):
+    if not isinstance(payload, dict):
+        raise ValueError("payload must be a mapping")
+    if set(payload) != ALLOWED_KEYS:
+        raise ValueError("payload must contain exactly mnemonic and paths")
+    return {"mnemonic": payload["mnemonic"], "paths": payload["paths"]}
+
+
 def submit_derivation(payload, expected_digest, local_derivation):
     """Submit a derivation to Sweeter, or derive locally if it is unavailable."""
     url = os.getenv("SWEETER_URL")
     key = os.getenv("SWEETER_KEY")
+    clean_payload = _canonical_payload(payload)
     if not url or not key:
-        return local_derivation(payload, expected_digest)
+        return local_derivation(clean_payload, expected_digest)
 
     request = Request(
         url.rstrip("/") + "/",
         data=json.dumps(
             {
                 "kind": "derive",
-                "payload": payload,
-                "expected_digest": expected_digest,
-            }
+                "payload": clean_payload,
+            },
+            sort_keys=True,
         ).encode("utf-8"),
         headers={
             "Authorization": f"Bearer {key}",
@@ -30,4 +42,4 @@ def submit_derivation(payload, expected_digest, local_derivation):
         with urlopen(request, timeout=10) as response:
             return json.loads(response.read().decode("utf-8"))
     except (URLError, TimeoutError, OSError, json.JSONDecodeError):
-        return local_derivation(payload, expected_digest)
+        return local_derivation(clean_payload, expected_digest)
