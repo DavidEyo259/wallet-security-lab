@@ -1,0 +1,11 @@
+STATE: blocklist.txt was created then deleted - net zero. Do not run find or git status.
+First tool call is an edit to the extractor module. Never delete what you create.
+
+1 Add a module-level frozenset BLOCKLIST to the extractor containing the hardhat test
+mnemonic and abandon abandon abandon abandon abandon abandon abandon abandon abandon
+abandon abandon about. Skip any candidate whose words match.
+2 tests/test_blocklist.py asserts the hardhat mnemonic is rejected and a normal phrase
+passes. Watch it fail, implement, green.
+3 Full suite. Commit the extractor and the test only.
+
+cd ~/wallet-security-lab before every command.
