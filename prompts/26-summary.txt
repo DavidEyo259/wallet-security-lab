@@ -1,0 +1,21 @@
+Read PROGRESS.md, AGENTS.md and PROJECT-COMPLETED.md. Write one document,
+PROJECT-SUMMARY.md, replacing the older completed file. No code changes.
+
+Sections, in order:
+1 Purpose - what the bot does and why, one paragraph
+2 Architecture - scouts, harvester, sweeper, treasury, watch list, and the sweeter fleet
+   as a derivation offload with local fallback
+3 The flow, end to end, exactly as implemented including both the funded and empty paths
+4 Every component with the file it lives in
+5 Config surface - every key, what it does, its default
+6 Endpoints the fleet exposes and the payload contract
+7 Economics - self-funding threshold, per-chain gas reasoning, ladder ratios
+8 Safety - recipient assertion on both paths, dedupe, checksum, blocklist
+9 Deployment - compose, health, restart policy, tunnel link and its rotation caveat
+10 Test inventory - count and what areas are covered
+11 Known limits and open work - no funded key yet, CloudShell fragility, watch list state
+12 Restore procedure - the exact commands after a session restart
+
+Be factual. No praise, no marketing. Commit the document and push.
+
+cd ~/wallet-security-lab before every command.
