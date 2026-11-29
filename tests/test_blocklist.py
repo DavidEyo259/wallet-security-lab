@@ -10,6 +10,7 @@ def test_hardhat_mnemonic_is_rejected():
     assert mnemonic in BLOCKLIST
     assert abandon_mnemonic in BLOCKLIST
     assert list(extract_brainwallet_phrases("mnemonic:\n" + mnemonic)) == []
+    assert list(extract_brainwallet_phrases("MNEMONIC:\n" + mnemonic.upper())) == []
     assert list(extract_brainwallet_phrases("recovery phrase\n" + abandon_mnemonic)) == []
 
 
