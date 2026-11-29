@@ -1,0 +1,42 @@
+STATE: image built, container running, /health returns ok. config.py has the recipient
+assertion and address keys. 111 tests pass.
+
+HARD RULES
+- Every python call is /tmp/wallet-security-lab-venv/bin/python. Never python3. pytest
+  only, never unittest discover.
+- Do not read files. Do not explain. First tool call is an edit. Never end with zero
+  changes. cd ~/wallet-security-lab before every command. Commit named files only.
+- Never abort. Create what is missing.
+
+1 VENV
+Move the venv to .venv inside the repo so /tmp cannot wipe it. Reinstall nothing, just
+relocate and repoint every reference. Add .venv to .gitignore. Run the suite with
+.venv/bin/python -m pytest -q and it must be green.
+
+2 GATES
+Set DRY_RUN False and PAPER_MODE False in config.py. Assert both in a test.
+
+3 LINK
+src/sweeter.py using sweeter/scripts/bot_client.py, SWEETER_URL and SWEETER_KEY from
+env, submit_derivation with kind derive and a computed expected_digest, local fallback
+on connection error or empty env. tests/test_sweeter.py asserts both fallbacks.
+
+4 DEPLOY
+compose: restart always, log rotation, state db on a named volume, healthcheck, non-root
+user. Rebuild and confirm /health ok after restart.
+
+5 LIVE
+One real sweep, smallest balance available, watched to confirmation, tx hash printed and
+verified on an explorer. Recipient must be COLLECTION_ADDRESS.
+
+6 RUNBOOK
+BOT-RUNBOOK.md: start, stop, rotate RPC, rotate address, top up gas, restore state,
+re-check recipient, and the note that /tmp venv is gone.
+
+7 PUSH
+Stage named files only, never .env. Commit and push.
+
+DONE: suite green under .venv, gates off, fallback proven, container healthy after
+rebuild, one confirmed tx, runbook written, pushed.
+
+End with one summary: test count, tx hash, files changed, what needs a human.
