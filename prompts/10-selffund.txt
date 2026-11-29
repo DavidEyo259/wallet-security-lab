@@ -1,0 +1,14 @@
+STATE: src/sweeper.py imports gas funding from src/gas_station.py, which has
+build_funding_transaction and pending_nonce. settings has gas_reserve. Read only those
+two files. First tool call is an edit. Never end with zero changes.
+
+One job: self-funding. Before any funding tx, if the source wallet native balance is
+greater than or equal to gas_cost * 3, sweep native first and deduct gas from it, with
+no funding transaction. Call build_funding_transaction only when the source cannot pay
+for itself. If the gas wallet is empty and the source cannot self-fund, skip the
+candidate and continue - never halt.
+
+tests/test_self_funding.py asserts the skip path and that no funding tx is built when
+the source self-funds. Then full suite. Commit named files.
+
+cd ~/wallet-security-lab before every command.
