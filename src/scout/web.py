@@ -4,6 +4,7 @@ from __future__ import annotations
 import urllib.request
 from typing import Iterable
 from src.hunter import extract
+from src.hunter.gates import METRICS
 from src.utils.logging import get_logger
 
 LOGGER = get_logger("wallet_security_lab.scout.web")
@@ -39,7 +40,8 @@ def scan_url(url: str, *, timeout: float = DEFAULT_TIMEOUT) -> dict[str, list]:
     LOGGER.info("website scan complete", extra={"url": url,
                 "eth_keys": len(result["ethereum_private_keys"]),
                 "phrases": len(result["brainwallet_phrases"]),
-                "solana": len(result["solana_keypairs"])})
+                "solana": len(result["solana_keypairs"]),
+                **METRICS})
     return result
 
 

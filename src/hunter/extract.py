@@ -10,26 +10,42 @@ import re
 import json
 from typing import Iterator
 
-# A 256-bit Ethereum-style private key: 64 hex chars, optional 0x prefix.
-_HEX_PRIVATE_KEY = re.compile(r"(?:0x)?[0-9a-fA-F]{64}")
+from src.hunter.gates import blocklist_gate, checksum_gate, context_gate, key_gate, wordlist_gate
 
-# A BIP39 mnemonic: 12, 15, 18, 21 or 24 lowercase words.
-_BIP39_WORD = r"[a-z0-9]{3,}"
-_MNEMONIC = re.compile(
-    r"\b(" + _BIP39_WORD + r"(?:\s+" + _BIP39_WORD + r"){" + r"11,14" + r"})\b"
-)
+# A 256-bit Ethereum-style private key: 64 hex chars, optional 0x prefix.
+_HEX_PRIVATE_KEY = re.compile(r"(?<![0-9A-Za-z])(0x)?[0-9a-fA-F]{64}(?![0-9A-Za-z])")
+
+# Candidate mnemonic sequences are checked by the precision gates below.
+_WORDS = re.compile(r"[A-Za-z]+")
 # A Solana keypair serialized as a JSON array of 64 bytes (0..255).
 _SOLANA_KEYPAIR = re.compile(r"\[\s*(?:\d{1,3}\s*,\s*){63}\d{1,3}\s*\]")
 
 
 def extract_ethereum_private_keys(text: str) -> Iterator[str]:
-    for match in _HEX_PRIVATE_KEY.finditer(text):
-        yield match.group(0)
+    for line_index, line in enumerate(text.splitlines()):
+        for match in _HEX_PRIVATE_KEY.finditer(line):
+            key = match.group(0)
+            if key_gate(line, key):
+                yield key
 
 
 def extract_brainwallet_phrases(text: str) -> Iterator[str]:
-    for match in _MNEMONIC.finditer(text):
-        yield match.group(1)
+    lines = text.splitlines()
+    for line_index, line in enumerate(lines):
+        words = _WORDS.findall(line)
+        for start in range(0, len(words)):
+            remaining = len(words) - start
+            if remaining not in (12, 15, 18, 21, 24):
+                continue
+            candidate = " ".join(words[start:start + remaining]).lower()
+            if not blocklist_gate(candidate):
+                continue
+            if not wordlist_gate(candidate):
+                continue
+            if not context_gate(text, line_index):
+                continue
+            if checksum_gate(candidate):
+                yield candidate
 
 
 def extract_solana_keypairs(text: str) -> Iterator[list[int]]:

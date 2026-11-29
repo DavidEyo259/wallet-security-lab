@@ -5,6 +5,7 @@ from typing import Iterable
 from src.blockchain.chains import ChainAccess
 from src.hunter import extract, patterns, validate
 from src.hunter.candidates import CandidateWatchList
+from src.hunter.gates import METRICS
 from src.scout.github import potential_leak_events, GithubError
 from src.scout.web import scan_websites
 from src.scout.blockchain import scan_all_networks
@@ -27,7 +28,10 @@ def run_harvest_scan(texts: Iterable[str]) -> dict[str, list]:
         found["ethereum"].extend(ethereum)
         found["brainwallet"].extend(brainwallet)
         found["solana"].extend(solana)
-    LOGGER.info("harvest scan complete", extra={k: len(v) for k, v in found.items()})
+    LOGGER.info("harvest scan complete", extra={
+        **{k: len(v) for k, v in found.items()},
+        **METRICS,
+    })
     return found
 
 
