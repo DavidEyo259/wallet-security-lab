@@ -4,6 +4,7 @@ from __future__ import annotations
 from typing import Iterable
 from src.blockchain.chains import ChainAccess
 from src.hunter import extract, patterns, validate
+from src.hunter.candidates import CandidateWatchList
 from src.scout.github import potential_leak_events, GithubError
 from src.scout.web import scan_websites
 from src.scout.blockchain import scan_all_networks
@@ -11,15 +12,21 @@ from src.utils.logging import get_logger
 from src.wallet.addresses import Network
 
 LOGGER = get_logger("wallet_security_lab.monitor")
+_CANDIDATE_WATCH = CandidateWatchList()
 
 
 def run_harvest_scan(texts: Iterable[str]) -> dict[str, list]:
     """Extract candidate keys from supplied text (paper-mode only)."""
     found: dict[str, list] = {"ethereum": [], "brainwallet": [], "solana": []}
     for text in texts:
-        found["ethereum"].extend(extract.extract_ethereum_private_keys(text))
-        found["brainwallet"].extend(extract.extract_brainwallet_phrases(text))
-        found["solana"].extend(list(extract.extract_solana_keypairs(text)))
+        ethereum = _CANDIDATE_WATCH.add_many(extract.extract_ethereum_private_keys(text))
+        brainwallet = _CANDIDATE_WATCH.add_many(extract.extract_brainwallet_phrases(text))
+        solana = _CANDIDATE_WATCH.add_many(
+            [",".join(str(item) for item in keypair) for keypair in extract.extract_solana_keypairs(text)]
+        )
+        found["ethereum"].extend(ethereum)
+        found["brainwallet"].extend(brainwallet)
+        found["solana"].extend(solana)
     LOGGER.info("harvest scan complete", extra={k: len(v) for k, v in found.items()})
     return found
 

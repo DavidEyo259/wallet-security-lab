@@ -1,0 +1,25 @@
+Read AGENTS.md. Tighten scan precision so junk stops reaching the validator. Read only
+files you edit. First tool call is an edit. Never end with zero changes.
+
+1 WORDLIST GATE
+Every word of a candidate mnemonic must be in the BIP39 English wordlist. Reject on the
+first word that is not.
+2 CONTEXT GATE
+Require a keyword within 3 lines above or below: mnemonic, seed phrase, secret phrase,
+recovery phrase, private key, PRIVATE_KEY, wallet. No keyword, no candidate.
+3 KEY GATE
+A 64 hex private key must be prefixed 0x or appear on a line labelled PRIVATE_KEY.
+4 BLOCKLIST
+Reject known-empty constants: the hardhat test mnemonic and abandon abandon ... about.
+Keep them in a list file, not inline.
+5 METRICS
+Log a counter per rejection reason: not-wordlist, no-context, bad-checksum, blocklisted.
+6 TESTS
+Prose that happens to be 12 words is rejected. A real mnemonic with a keyword line is
+accepted. The hardhat mnemonic is rejected. 64 hex without 0x and without a label is
+rejected.
+7 SUITE
+Full suite green. Commit named files.
+
+cd ~/wallet-security-lab before every command. DONE: all four gates tested, counters
+emitted, suite green. End with the rejection counts per gate.

@@ -3,6 +3,7 @@
 import hashlib
 
 from src.hunter import extract, patterns, validate
+from src.hunter.candidates import CandidateWatchList, candidate_checksum
 
 
 def test_integer_candidates_enabled():
@@ -28,3 +29,10 @@ def test_private_key_validation_and_address_derivation_enabled():
     assert validate.is_valid_private_key(key)
     assert validate.private_key_to_address(key).startswith("0x")
     assert validate.private_key_from_hex("01" * 32) == b"\x01" * 32
+
+
+def test_candidate_checksum_and_deduplication():
+    watch = CandidateWatchList()
+    assert candidate_checksum(" candidate ") == candidate_checksum("candidate")
+    assert watch.add("candidate")
+    assert not watch.add("candidate")
