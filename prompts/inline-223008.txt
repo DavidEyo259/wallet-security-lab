@@ -1,0 +1,1 @@
+Confirm only this, change nothing: can swept funds go anywhere other than 0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4. Quote the assertion lines from the sweeper and the watch path, and the COLLECTION_ADDRESS line from .env. Answer YES or NO with the quotes. No summary, no plan.
