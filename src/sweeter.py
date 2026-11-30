@@ -16,7 +16,7 @@ def _canonical_payload(payload):
 
 
 def submit_derivation(payload, expected_digest, local_derivation):
-    """Submit a derivation to Sweeter, or derive locally if it is unavailable."""
+    """Try the fleet first; local fallback derives only when fleet access fails."""
     url = os.getenv("SWEETER_URL")
     key = os.getenv("SWEETER_KEY")
     clean_payload = _canonical_payload(payload)
