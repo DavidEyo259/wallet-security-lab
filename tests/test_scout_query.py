@@ -1,10 +1,18 @@
 import http.client
 
+import pytest
+
+import src.scout.github as github_module
 from src.scout.github import (
     GithubError,
     build_code_search_query,
     search_code,
 )
+
+
+@pytest.fixture(autouse=True)
+def disable_request_spacing(monkeypatch):
+    monkeypatch.setattr(github_module, "_wait_for_min_gap", lambda: None)
 
 
 class FakeResponse:
@@ -42,6 +50,8 @@ def test_scout_query_builder_and_authenticated_header():
     finally:
         http.client.HTTPSConnection = original
     assert connection.request_headers["Authorization"] == "Bearer test-token"
+    assert connection.request_headers["Accept"] == "application/vnd.github.text-match+json"
+    assert connection.request_headers["User-Agent"] == "wallet-lab/1.0"
 
 
 def test_scout_query_403_backoff_not_stop(monkeypatch):

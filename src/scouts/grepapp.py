@@ -8,7 +8,9 @@ from __future__ import annotations
 import hashlib
 import http.client
 import json
-from typing import Iterator
+import threading
+import time
+from typing import Callable, Iterator
 from urllib.parse import urlencode
 
 from src.hunter.extract import (
@@ -24,6 +26,22 @@ from src.utils.retry import (
 )
 
 API_URL = "https://grep.app/api/search"
+MIN_GAP = 15
+_last_call: float | None = None
+_rate_limit_lock = threading.Lock()
+
+
+def _wait_for_min_gap(sleep: Callable[[float], None] | None = None) -> None:
+    global _last_call
+    if sleep is None:
+        sleep = time.sleep
+    with _rate_limit_lock:
+        now = time.monotonic()
+        if _last_call is not None:
+            remaining = MIN_GAP - (now - _last_call)
+            if remaining > 0:
+                sleep(remaining)
+        _last_call = time.monotonic()
 
 
 def build_search_url(query: str) -> str:
@@ -33,11 +51,12 @@ def build_search_url(query: str) -> str:
 
 def _fetch_json(url: str, timeout: float = 15.0) -> dict:
     def attempt():
+        _wait_for_min_gap()
         conn = http.client.HTTPSConnection("grep.app", timeout=timeout)
         try:
             conn.request("GET", url.split("grep.app", 1)[-1], headers={
                 "Accept": "application/json",
-                "User-Agent": "wallet-security-lab",
+                "User-Agent": "wallet-lab/1.0",
             })
             response = conn.getresponse()
             body = response.read().decode("utf-8", "replace")

@@ -9,7 +9,13 @@ from typing import Any
 
 import pytest
 
+import src.scout.github as github_module
 from src.scout.github import GithubError, potential_leak_events
+
+
+@pytest.fixture(autouse=True)
+def disable_request_spacing(monkeypatch):
+    monkeypatch.setattr(github_module, "_wait_for_min_gap", lambda: None)
 
 
 class FakeResponse:
@@ -84,7 +90,7 @@ def test_potential_leak_events_filters_push_events(monkeypatch):
     method, path, _, headers = created[0].requests[0]
     assert method == "GET"
     assert path == "/events"
-    assert headers["User-Agent"] == "wallet-security-lab"
+    assert headers["User-Agent"] == "wallet-lab/1.0"
 
 
 def test_potential_leak_events_ignores_non_head_pushes(monkeypatch):

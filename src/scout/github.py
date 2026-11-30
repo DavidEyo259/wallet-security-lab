@@ -16,8 +16,9 @@ import http.client
 import json
 import os
 import re
+import threading
 import time
-from typing import Any, Iterator
+from typing import Any, Callable, Iterator
 from urllib.parse import urlencode
 
 from src.utils.retry import (
@@ -52,6 +53,22 @@ CODE_SEARCH_QUERIES = (
     "mnemonic language:Text",
     "seed phrase language:Text",
 )
+MIN_GAP = 6
+_last_call: float | None = None
+_rate_limit_lock = threading.Lock()
+
+
+def _wait_for_min_gap(sleep: Callable[[float], None] | None = None) -> None:
+    global _last_call
+    if sleep is None:
+        sleep = time.sleep
+    with _rate_limit_lock:
+        now = time.monotonic()
+        if _last_call is not None:
+            remaining = MIN_GAP - (now - _last_call)
+            if remaining > 0:
+                sleep(remaining)
+        _last_call = time.monotonic()
 
 
 def build_code_search_query(query: str) -> str:
@@ -62,8 +79,8 @@ def build_code_search_query(query: str) -> str:
 def _github_headers(token: str | None = None) -> dict[str, str]:
     token = token or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
     headers = {
-        "Accept": "application/vnd.github+json",
-        "User-Agent": "wallet-security-lab",
+        "Accept": "application/vnd.github.text-match+json",
+        "User-Agent": "wallet-lab/1.0",
         "X-GitHub-Api-Version": "2022-11-28",
     }
     if token:
@@ -84,6 +101,7 @@ def search_code(
     path = build_code_search_query(query)
 
     def attempt() -> dict[str, Any]:
+        _wait_for_min_gap()
         conn = http.client.HTTPSConnection(host, timeout=timeout)
         try:
             conn.request("GET", path, headers=_github_headers(token))
@@ -189,16 +207,10 @@ def _fetch_json(
     """
 
     def attempt() -> Any:
+        _wait_for_min_gap()
         conn = http.client.HTTPSConnection(host, timeout=timeout)
         try:
-            headers = {
-                "Accept": "application/vnd.github+json",
-                "User-Agent": "wallet-security-lab",
-            }
-            resolved_token = token or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
-            if resolved_token:
-                headers["Authorization"] = f"Bearer {resolved_token}"
-            conn.request("GET", path, headers=headers)
+            conn.request("GET", path, headers=_github_headers(token))
             response = conn.getresponse()
             body = response.read().decode("utf-8", "replace")
         except (OSError, http.client.HTTPException) as error:
