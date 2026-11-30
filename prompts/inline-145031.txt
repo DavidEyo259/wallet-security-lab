@@ -1,0 +1,1 @@
+Make the GitHub scout primary with a 6 second minimum gap and the Accept: application/vnd.github.text-match+json header. Remove searchcode. Keep grepapp secondary with a 15 second gap and a User-Agent. Tests for both gaps. Run with .venv/bin/python. Then run prompts/31-verify-feeds.txt and report section A only.
