@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import signal
 import time
+import threading
 from typing import Optional
 
 from src.blockchain.chains import ChainAccess, CHAIN_REGISTRY, Network
@@ -16,6 +17,8 @@ from src.sweep.thresholds import ThresholdTable
 from src.treasury.ledger import append_entry
 from src.utils.logging import setup_logging, get_logger
 from src.wallet.addresses import WalletRole, WALLETS
+from src.scout.github import GithubError, iter_code_search_blobs
+from src.monitor import run_harvest_scan
 
 logger = get_logger("wallet_security_lab")
 
@@ -131,6 +134,22 @@ def run_poll_loop(conn, chain_access: ChainAccess) -> None:
             time.sleep(settings.poll_interval_seconds)
 
 
+def run_scan_loop() -> None:
+    """Run GitHub code scanning independently of balance polling."""
+    while _RUNNING:
+        logger.info("scan task started")
+        try:
+            found = run_harvest_scan(iter_code_search_blobs())
+            count = sum(len(values) for values in found.values())
+            logger.info("scan task complete candidate_count=%d", count)
+        except GithubError as error:
+            logger.warning("scan task rate-limit or API failure: %s", error)
+        except Exception as error:
+            logger.warning("scan task failed: %s", error)
+        if _RUNNING:
+            time.sleep(settings.scan_interval_seconds)
+
+
 def main() -> None:
     global _RUNNING
     _RUNNING = True
@@ -159,6 +178,16 @@ def main() -> None:
         init_schema(conn)
         chain_access = ChainAccess(app_settings=settings, conn=conn)
         try:
+            scan_thread = threading.Thread(
+                target=run_scan_loop,
+                name="github-scan",
+                daemon=True,
+            )
+            scan_thread.start()
+            logger.info(
+                "scan task registered",
+                extra={"scan_interval_seconds": settings.scan_interval_seconds},
+            )
             run_poll_loop(conn, chain_access)
         finally:
             chain_access.close()

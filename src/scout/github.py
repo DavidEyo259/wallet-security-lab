@@ -14,9 +14,10 @@ from __future__ import annotations
 
 import http.client
 import json
+import os
 import re
 import time
-from typing import Any
+from typing import Any, Iterator
 from urllib.parse import urlencode
 
 from src.utils.retry import (
@@ -46,6 +47,132 @@ class GithubError(Exception):
     """
 
 
+CODE_SEARCH_QUERIES = (
+    "PRIVATE_KEY=0x",
+    "mnemonic language:Text",
+    "seed phrase language:Text",
+)
+
+
+def build_code_search_query(query: str) -> str:
+    """Return a GitHub code-search URL path for one search query."""
+    return "/search/code?" + urlencode({"q": query, "per_page": "100"})
+
+
+def _github_headers(token: str | None = None) -> dict[str, str]:
+    token = token or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
+    headers = {
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "wallet-security-lab",
+        "X-GitHub-Api-Version": "2022-11-28",
+    }
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    return headers
+
+
+def search_code(
+    query: str,
+    *,
+    token: str | None = None,
+    host: str = "api.github.com",
+    timeout: float = 15.0,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    sleep=time.sleep,
+) -> dict[str, Any]:
+    """Run an authenticated GitHub code search and back off on HTTP 403."""
+    path = build_code_search_query(query)
+
+    def attempt() -> dict[str, Any]:
+        conn = http.client.HTTPSConnection(host, timeout=timeout)
+        try:
+            conn.request("GET", path, headers=_github_headers(token))
+            response = conn.getresponse()
+            body = response.read().decode("utf-8", "replace")
+        except (OSError, http.client.HTTPException) as error:
+            raise GithubError(str(error)) from error
+        finally:
+            conn.close()
+        if response.status == 403:
+            raise GithubError("GitHub rate limit or forbidden (HTTP 403)")
+        if response.status >= 400:
+            raise GithubError(f"HTTP {response.status}")
+        try:
+            data = json.loads(body)
+        except json.JSONDecodeError as error:
+            raise GithubError("invalid JSON from GitHub code search") from error
+        if not isinstance(data, dict):
+            raise GithubError("invalid GitHub code search response")
+        return data
+
+    try:
+        return retry_call(
+            attempt,
+            max_retries=max_retries,
+            base_delay=DEFAULT_BASE_DELAY,
+            max_delay=DEFAULT_MAX_DELAY,
+            sleep=sleep,
+        )
+    except Exception as error:
+        last = getattr(error, "last_exception", error)
+        if isinstance(last, GithubError):
+            raise last
+        raise GithubError(str(last)) from last
+
+
+def iter_code_search_blobs(
+    *,
+    token: str | None = None,
+    host: str = "api.github.com",
+    timeout: float = 15.0,
+    max_retries: int = DEFAULT_MAX_RETRIES,
+    sleep=time.sleep,
+) -> Iterator[str]:
+    """Yield raw text blobs from the three approved GitHub code queries."""
+    for query in CODE_SEARCH_QUERIES:
+        result = search_code(
+            query,
+            token=token,
+            host=host,
+            timeout=timeout,
+            max_retries=max_retries,
+            sleep=sleep,
+        )
+        for item in result.get("items", []):
+            if not isinstance(item, dict):
+                continue
+            repository = item.get("repository")
+            full_name = repository.get("full_name") if isinstance(repository, dict) else None
+            path = item.get("path")
+            sha = item.get("sha")
+            if not isinstance(full_name, str) or not isinstance(path, str):
+                continue
+            blob_path = f"/repos/{full_name}/contents/{path}"
+            if isinstance(sha, str):
+                blob_path += "?" + urlencode({"ref": sha})
+            try:
+                blob = _fetch_json(
+                    blob_path,
+                    host=host,
+                    timeout=timeout,
+                    max_retries=max_retries,
+                    sleep=sleep,
+                    token=token,
+                )
+            except GithubError as error:
+                if "HTTP 403" in str(error):
+                    raise GithubError("GitHub rate limit or forbidden (HTTP 403)") from error
+                continue
+            content = blob.get("content") if isinstance(blob, dict) else None
+            encoding = blob.get("encoding") if isinstance(blob, dict) else None
+            if isinstance(content, str) and encoding == "base64":
+                import base64
+                try:
+                    yield base64.b64decode(content).decode("utf-8", "replace")
+                except (ValueError, UnicodeDecodeError):
+                    continue
+
+
 def _fetch_json(
     path: str,
     *,
@@ -53,6 +180,7 @@ def _fetch_json(
     timeout: float = 15.0,
     max_retries: int = DEFAULT_MAX_RETRIES,
     sleep=lambda d: None,
+    token: str | None = None,
 ) -> Any:
     """Perform a single GET request to the GitHub API and return parsed JSON.
 
@@ -67,6 +195,9 @@ def _fetch_json(
                 "Accept": "application/vnd.github+json",
                 "User-Agent": "wallet-security-lab",
             }
+            resolved_token = token or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
+            if resolved_token:
+                headers["Authorization"] = f"Bearer {resolved_token}"
             conn.request("GET", path, headers=headers)
             response = conn.getresponse()
             body = response.read().decode("utf-8", "replace")

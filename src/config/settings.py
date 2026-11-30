@@ -111,6 +111,12 @@ class Settings(BaseSettings):
     )
 
     poll_interval_seconds: float = Field(default=30.0, gt=0, le=3600)
+    scan_interval_seconds: float = Field(
+        default=60.0,
+        gt=0,
+        le=3600,
+        validation_alias=AliasChoices("scan_interval_seconds", "SCAN_INTERVAL"),
+    )
     request_timeout_seconds: float = Field(default=15.0, gt=0, le=300)
     max_concurrent_requests: int = Field(default=10, ge=1, le=100)
     max_retries: int = Field(default=3, ge=0, le=10)
