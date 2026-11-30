@@ -1,0 +1,25 @@
+Read AGENTS.md and src/main.py. STATE: main.py registers only balance pollers. There is
+no scan task, so nothing has ever scanned and zero candidates exist. GH_TOKEN is in .env.
+First tool call is an edit. Never end with zero changes.
+
+1 REPORT one line: does a scout or hunter module already exist under src.
+2A IF IT EXISTS
+Register its entry function as a task in main.py, in the same style as the balance
+pollers, on its own interval.
+2B IF IT DOES NOT
+Build src/scouts/github.py: code search over three queries using GH_TOKEN, backoff on
+403, yields raw text blobs. Feed the existing extractor, checksum, and dedupe chain.
+3 REGISTER
+The scan task runs on its own interval, independent of the balance pollers, and cannot
+block them.
+4 TEST
+tests/test_scout_query.py asserts the query builder produces authenticated requests and
+that a 403 triggers backoff, not a stop.
+5 VERIFY
+Restart the stack, wait 60s, grep the logs for scan and candidate lines. Report counts.
+6 COMMIT
+Named files only, never .env.
+
+cd ~/wallet-security-lab before every command.
+DONE: scan task registered and firing, candidates greater than zero or an explicit
+rate-limit reason in the log, test green, committed.
