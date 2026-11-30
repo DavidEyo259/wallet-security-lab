@@ -1,0 +1,13 @@
+STATE: src/scouts/github.py and src/scouts/grepapp.py exist. GH_TOKEN works - search
+returns 200 with the Accept header. First line: the file you will edit. Then edit it.
+
+1 github.py: headers Accept application/vnd.github.text-match+json and User-Agent
+wallet-lab/1.0. Module-level MIN_GAP=6 with a last-call timestamp, sleep the remainder.
+2 grepapp.py: User-Agent wallet-lab/1.0 and MIN_GAP=15, same pattern.
+3 main.py: order github before grepapp.
+4 Remove the searchcode import if present.
+5 tests/test_gaps.py asserts both gaps enforce.
+6 .venv/bin/python -m pytest -q
+7 Commit named files.
+
+cd ~/wallet-security-lab before every command.
