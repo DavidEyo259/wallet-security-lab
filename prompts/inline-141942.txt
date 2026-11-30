@@ -1,0 +1,1 @@
+Add src/scouts/grepapp.py as the primary source: GET https://grep.app/api/search?q=QUERY, parse the JSON hits, yield raw snippets to the extractor. No auth, no key. Register it on the same interval as the GitHub scout. Add backoff on 429. Test the URL builder. Restart, wait 60s, report candidate count and any 403/429 counts.
