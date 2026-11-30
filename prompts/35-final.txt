@@ -1,0 +1,31 @@
+Read AGENTS.md. Final verification and close. Retry limit 5 per check. On FAIL: cause in
+one line, fix in one line, apply, re-run that check. After 5, BLOCKED with cause. Never
+abort. You may run commands and edit files.
+
+FLOW: scout fetch -> extract -> wordlist gate -> context gate -> checksum -> dedupe
+-> derive (fleet first, local fallback) -> balance. Funded: assert recipient, native,
+tokens, ladder, send. Empty: watch list, poll, fire on balance, assert, send.
+DESTINATION 0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4.
+
+1 GitHub scout returns 200 with the Accept header
+2 parse yields at least one snippet from the live response
+3 candidates greater than zero over 180 seconds
+4 seen table grows, nothing checked twice
+5 fleet attempted first, local fallback on failure
+6 balance returns a number on Base
+7 skip fires below gas_cost times 3
+8 recipient assertion in sweeper and on the watch path
+9 mismatch raises
+10 all three address slots equal the destination
+11 native before tokens
+12 ladder sums to 1.0
+13 suite green with .venv/bin/python
+14 no traceback in 100 lines
+15 scan task still firing
+
+If all PASS or BLOCKED: write PROJECT-SUMMARY.md with purpose, architecture, the flow
+above, components and files, config surface, endpoints, economics, safety, deployment,
+tests, known limits, restore procedure. Then commit named files, never .env, and push.
+Print the table and verdict.
+
+cd ~/wallet-security-lab before every command.
