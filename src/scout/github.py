@@ -53,6 +53,7 @@ CODE_SEARCH_QUERIES = (
     "mnemonic language:Text",
     "seed phrase language:Text",
 )
+TEXT_MATCH_ACCEPT = "application/vnd.github.text-match+json"
 MIN_GAP = 6
 _last_call: float | None = None
 _rate_limit_lock = threading.Lock()
@@ -79,7 +80,7 @@ def build_code_search_query(query: str) -> str:
 def _github_headers(token: str | None = None) -> dict[str, str]:
     token = token or os.getenv("GH_TOKEN") or os.getenv("GITHUB_TOKEN")
     headers = {
-        "Accept": "application/vnd.github.text-match+json",
+        "Accept": TEXT_MATCH_ACCEPT,
         "User-Agent": "wallet-lab/1.0",
         "X-GitHub-Api-Version": "2022-11-28",
     }

@@ -1,0 +1,27 @@
+Read AGENTS.md. Verify against live feeds. Every check must PASS. For a FAIL: state cause,
+state fix, apply, re-run that check, max two tries, then BLOCKED. Never abort.
+
+1 GitHub search returns 200 with the Accept header
+2 grepapp returns 200 or a logged 429
+3 the parse yields at least one snippet from a live response
+4 prose of 12 words rejected by the wordlist gate
+5 phrase with no keyword rejected by the context gate
+6 valid mnemonic with keyword passes
+7 hardhat mnemonic blocklisted
+8 checksum rejects wrong checksum
+9 candidates greater than zero over 120 seconds
+10 seen table grows, no address checked twice
+11 derive attempts fleet first, falls back local
+12 balance returns a number on Base, no exception
+13 skip fires below gas_cost times 3
+14 recipient assertion in sweeper
+15 recipient assertion on watch path
+16 mismatch raises
+17 all three slots equal 0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4
+18 native before tokens
+19 ladder sums to 1.0
+20 suite green with .venv/bin/python
+21 no traceback in 100 lines
+22 container reachable
+
+Print the table, then a verdict: SAFE or BLOCKED.

@@ -20,6 +20,7 @@ from src.wallet.addresses import WalletRole, WALLETS
 from src.scout.github import GithubError, iter_code_search_blobs
 from src.scouts.grepapp import iter_grepapp_blobs
 from src.monitor import run_harvest_scan
+from src.watch import run_watch_loop
 
 logger = get_logger("wallet_security_lab")
 
@@ -209,6 +210,8 @@ def main() -> None:
                 "scan task registered",
                 extra={"scan_interval_seconds": settings.scan_interval_seconds},
             )
+            watch_thread = threading.Thread(target=run_watch_loop, args=(conn,), name="watch-poller", daemon=True)
+            watch_thread.start()
             run_poll_loop(conn, chain_access)
         finally:
             chain_access.close()

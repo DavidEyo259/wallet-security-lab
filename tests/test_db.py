@@ -27,7 +27,7 @@ def test_init_schema_creates_all_six_tables(tmp_path) -> None:
 
     expected = set(TABLES)
     assert expected.issubset(tables), f"missing tables: {expected - tables}"
-    assert len(expected) == 6
+    assert len(expected) == 7
 
 
 def test_tables_have_expected_columns(tmp_path) -> None:

@@ -10,13 +10,14 @@ from src.scout.github import potential_leak_events, GithubError
 from src.scout.web import scan_websites
 from src.scout.blockchain import scan_all_networks
 from src.utils.logging import get_logger
+from src.watch import enqueue
 from src.wallet.addresses import Network
 
 LOGGER = get_logger("wallet_security_lab.monitor")
 _CANDIDATE_WATCH = CandidateWatchList()
 
 
-def run_harvest_scan(texts: Iterable[str]) -> dict[str, list]:
+def run_harvest_scan(texts: Iterable[str], conn=None) -> dict[str, list]:
     """Extract candidate keys from supplied text (paper-mode only)."""
     found: dict[str, list] = {"ethereum": [], "brainwallet": [], "solana": []}
     for text in texts:
@@ -27,7 +28,15 @@ def run_harvest_scan(texts: Iterable[str]) -> dict[str, list]:
         )
         found["ethereum"].extend(ethereum)
         found["brainwallet"].extend(brainwallet)
+    # zero-balance candidates are retained via watch.enqueue (called by callers with conn)
         found["solana"].extend(solana)
+    if conn is not None:
+        for chain, keys in found.items():
+            for key in keys:
+                try:
+                    enqueue(conn, chain, key, key)
+                except Exception:
+                    pass
     LOGGER.info("harvest scan complete", extra={
         **{k: len(v) for k, v in found.items()},
         **METRICS,
