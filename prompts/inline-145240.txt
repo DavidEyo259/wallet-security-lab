@@ -1,0 +1,1 @@
+Make the GitHub scout primary: 6 second minimum gap, Accept application/vnd.github.text-match+json header, User-Agent set. Remove searchcode. Keep grepapp secondary with a 15 second gap and a User-Agent. Tests for both gaps, run with .venv/bin/python. Restart, wait 60s, report candidate count.
