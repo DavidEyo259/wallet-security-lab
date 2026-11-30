@@ -1,0 +1,54 @@
+Read AGENTS.md. Final verification, auto-fix, then close the project. You may run commands
+and edit files. Do not defer. Do not ask.
+
+RULE: every check must PASS. On FAIL: state the cause in one line, the fix in one line,
+apply it, re-run that single check. Two attempts maximum, then BLOCKED with the cause
+recorded. Never abort the run.
+
+FLOW that must hold exactly:
+  scout fetch -> extract -> wordlist gate -> context gate -> checksum -> dedupe
+  -> derive (fleet first, local fallback) -> balance
+  funded -> assert recipient -> native -> tokens -> ladder -> send
+  empty  -> watch list -> poll -> fire on balance -> assert -> send
+DESTINATION 0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4. Nothing else, ever.
+
+A FEEDS
+1 GitHub scout returns 200 with the text-match Accept header
+2 the parse yields at least one snippet from a live response
+3 grepapp returns 200 or a logged 429, never a crash
+B GATES
+4 prose of 12 words rejected by the wordlist gate
+5 phrase with no keyword rejected by the context gate
+6 valid mnemonic with a keyword line passes every gate
+7 hardhat mnemonic blocklisted
+8 wrong checksum rejected
+C PIPELINE
+9 candidates greater than zero over 120 seconds
+10 seen table grows, nothing checked twice
+11 fleet attempted first, local fallback on failure
+12 balance returns a number on Base, no exception
+13 skip fires below gas_cost times 3
+D SAFETY
+14 recipient assertion in the sweeper
+15 recipient assertion on the watch path
+16 a mismatched recipient raises
+17 all three address slots equal the destination
+E ECONOMICS
+18 native swept before tokens
+19 ladder sums to 1.0
+F RUNTIME
+20 suite green with .venv/bin/python, count reported
+21 no traceback in 100 log lines
+22 container reachable
+23 scan task still firing after the run
+
+Then, only if every check is PASS or BLOCKED:
+G SUMMARY
+Write PROJECT-SUMMARY.md replacing PROJECT-COMPLETED.md, with sections: purpose,
+architecture, the flow above verbatim, components and their files, config surface,
+endpoints, economics, safety, deployment, test inventory, known limits, restore
+procedure. Factual, no praise.
+H CLOSE
+Commit named files, never .env. Push. Print the table, the verdict, and the BLOCKED list.
+
+cd ~/wallet-security-lab before every command.
