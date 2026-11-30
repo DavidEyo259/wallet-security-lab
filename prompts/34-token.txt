@@ -1,0 +1,14 @@
+Read AGENTS.md. STATE: manual curl with GH_TOKEN returns 200; the code returns 403. The
+token is not reaching the request. Retry limit 5 per check. First line: the file you edit.
+
+1 Diagnose in one line: does src/scout/github.py send an Authorization header, and is
+GH_TOKEN present in the container env.
+2 Fix the cause: if the header is missing, add Authorization: Bearer plus the token read
+from config. If the env is missing, add GH_TOKEN to the compose environment block.
+3 Verify with the code path, not curl: run the scout directly once and print the status.
+4 candidates greater than zero over 120 seconds. If zero with 200s, the parse is dropping
+hits - fix the parse, not the source.
+5 seen table grows, nothing checked twice.
+6 Suite green with .venv/bin/python. Commit named files.
+
+cd ~/wallet-security-lab before every command.
