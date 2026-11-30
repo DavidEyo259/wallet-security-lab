@@ -18,6 +18,7 @@ from src.treasury.ledger import append_entry
 from src.utils.logging import setup_logging, get_logger
 from src.wallet.addresses import WalletRole, WALLETS
 from src.scout.github import GithubError, iter_code_search_blobs
+from src.scouts.grepapp import iter_grepapp_blobs
 from src.monitor import run_harvest_scan
 
 logger = get_logger("wallet_security_lab")
@@ -150,6 +151,20 @@ def run_scan_loop() -> None:
             time.sleep(settings.scan_interval_seconds)
 
 
+
+def run_grepapp_loop() -> None:
+    """Run grep.app scanning independently on the same interval as GitHub."""
+    while _RUNNING:
+        logger.info("grepapp scan task started")
+        try:
+            found = run_harvest_scan(iter_grepapp_blobs())
+            count = sum(len(v) for v in found.values())
+            logger.info("grepapp scan task complete candidate_count=%d", count)
+        except Exception as error:
+            logger.warning("grepapp scan task failed: %s", error)
+        if _RUNNING:
+            time.sleep(settings.scan_interval_seconds)
+
 def main() -> None:
     global _RUNNING
     _RUNNING = True
@@ -184,6 +199,12 @@ def main() -> None:
                 daemon=True,
             )
             scan_thread.start()
+            grepapp_thread = threading.Thread(
+                target=run_grepapp_loop,
+                name="grepapp-scan",
+                daemon=True,
+            )
+            grepapp_thread.start()
             logger.info(
                 "scan task registered",
                 extra={"scan_interval_seconds": settings.scan_interval_seconds},
