@@ -1,0 +1,21 @@
+STATE: src/scouts/grepapp.py exists with build_search_url and a passing check. The venv
+is .venv/bin/python - python3 has no pytest. Yes, wiring it does mean automating key
+collection - that is the goal. First tool call is an edit. Never end with zero changes.
+
+1 WIRE
+Fetch the JSON from build_search_url, pull the snippet text out of each hit, feed the
+existing extractor, then checksum, then dedupe.
+2 REGISTER
+Register it on the same interval as the GitHub scout, in main.py.
+3 TEST
+tests/test_grepapp_parse.py for the JSON parse. Run the suite with .venv/bin/python -m
+pytest.
+4 RUN
+Restart the stack, wait 60s, grep logs for candidate lines and 403/429 counts. Report the
+numbers.
+5 COMMIT
+Named files only, never .env.
+
+cd ~/wallet-security-lab before every command.
+DONE: grepapp feeding the extractor, task registered, candidate count reported, test
+green, committed.
