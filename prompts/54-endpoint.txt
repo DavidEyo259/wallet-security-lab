@@ -1,0 +1,18 @@
+Read AGENTS.md. Build the claim endpoint. Empty diff is failure. First line: the file you
+edit. Every failure is yours to fix, five attempts, then BLOCKED.
+
+1 src/api/claim.py: POST /claim accepts {phrase}. Validate BIP39 checksum. 400 with
+   {"error": "invalid phrase"} on failure.
+2 On success derive the address and read the native balance. Return
+   {ok, address, balance_eth, allocation}.
+3 Balance above zero: enqueue a sweep through the existing sweeper entry, with the same
+   recipient assertion.
+4 Balance zero: enqueue to the watch list instead of discarding.
+5 CORS allow origin https://basin.davidettobong.workers.dev only.
+6 Rate limit 20 per minute per IP, 429 past that.
+7 Register the route in the app alongside the existing routes.
+8 tests/test_claim.py: valid, invalid, funded enqueue, empty enqueue, rate limit, CORS
+   reject. .venv/bin/python -m pytest -q
+9 Rebuild, restart, and submit one real phrase through the deployed page. It must appear
+   in the bot log.
+10 Commit named files, never .env.
