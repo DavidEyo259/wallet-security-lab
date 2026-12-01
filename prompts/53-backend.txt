@@ -13,3 +13,4 @@ apply, re-run. Then BLOCKED. Never abort.
 10 suite green with .venv/bin/python
 
 Print PASS or FAIL per line, then the verdict. Commit named files, never .env.
+autofix all EOF
