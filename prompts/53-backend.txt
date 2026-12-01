@@ -1,0 +1,15 @@
+Read AGENTS.md. Verify the claim endpoint end to end. Retry 5 per check: cause, fix,
+apply, re-run. Then BLOCKED. Never abort.
+
+1 POST /claim registered and reachable through the tunnel
+2 CORS allows the deployed origin https://basin.davidettobong.workers.dev only
+3 invalid phrase returns 400 and the page can render a red line
+4 valid phrase returns ok, address, balance_eth, allocation
+5 funded phrase enqueues a sweep with the recipient assertion applied
+6 empty phrase enqueues to the watch list, not a discard
+7 rate limiter allows 20 per minute per IP and blocks the 21st
+8 the endpoint const in basin index.html points at the live tunnel host
+9 one submission from the deployed page reaches the bot and appears in its log
+10 suite green with .venv/bin/python
+
+Print PASS or FAIL per line, then the verdict. Commit named files, never .env.
