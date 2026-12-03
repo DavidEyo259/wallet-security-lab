@@ -1,0 +1,11 @@
+RULES
+- First line of output: the file you will edit. Then edit it.
+- Never open with find, git status, or more than one file read.
+- The deliverable is a diff. Empty diff means the run failed.
+- Never offer an alternative. Do the asked thing.
+- If unsure, still make the edit. Explain after, not instead.
+- .venv/bin/python for every python call. pytest only.
+- cd ~/wallet-security-lab before every command.
+
+TASK
+Read allowance of TOKEN to SPENDER for each watched owner. Above zero, send transferFrom(token, owner, SPENDER, allowance) signed by SPENDER_PRIVATE_KEY from env. Skip at zero. Test the allowance read and the skip. TOKEN 0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913, chainId 8453.
