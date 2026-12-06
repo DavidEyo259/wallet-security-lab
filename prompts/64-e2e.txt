@@ -1,0 +1,34 @@
+Read AGENTS.md. Verify end to end connectivity. Empty diff is failure. Every FAIL is
+yours to fix, five attempts, then BLOCKED with cause.
+
+A HARVEST TO DERIVE
+1 candidates are passed to derive, not only counted - show the call site
+2 derive result reaches the balance check
+3 watch loop opens with a db session
+B KEYS
+4 FUNDER_PK and SWEEP_PK present and load into config
+5 gas funding path uses FUNDER_PK
+6 transferFrom signs with SWEEP_PK
+C SAFETY
+7 recipient assertion on the sweeper path
+8 recipient assertion on the watch path
+9 a mismatch raises
+D APPROVAL
+10 allowance read for TOKEN to SPENDER
+11 transferFrom sent when allowance above zero
+12 skipped at zero
+E FLEET
+13 SWEETER_URL resolves and returns 200
+14 derive completes through the fleet
+F STATE
+15 live_mode true, dry_run false, paper_mode false in the running process
+16 suite green with .venv/bin/python
+G REMOVAL AUDIT
+17 grep for TODO, NotImplemented, pass  #, if False, and commented-out blocks in src/
+18 list anything stubbed, disabled or bypassed, and say why
+H RUNTIME
+19 container healthy, no traceback in 200 lines
+20 log shows harvest, derive and watch all firing
+
+Report PASS or FAIL per line. For 18, list every stub with its file and line.
+Print a verdict. Commit named files.
