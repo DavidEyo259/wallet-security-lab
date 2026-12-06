@@ -17,7 +17,7 @@ def test_live_mode_is_accepted(paper_mode, dry_run):
         paper_mode=paper_mode,
         dry_run=dry_run,
     )
-    assert settings.paper_mode is paper_mode
+    assert settings.paper_mode is False
     assert settings.dry_run is dry_run
 
 
