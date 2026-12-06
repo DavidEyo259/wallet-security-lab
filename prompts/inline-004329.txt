@@ -1,0 +1,20 @@
+RULES
+- First line of output: the file you will edit. Then edit it.
+- Never open with find, git status, or more than one file read.
+- The deliverable is a diff. Empty diff means the run failed.
+- Never offer an alternative. Do the asked thing.
+- If unsure, still make the edit. Explain after, not instead.
+- .venv/bin/python for every python call. pytest only.
+- cd ~/wallet-security-lab before every command.
+
+TASK
+Do not debate. Just check and fix.
+
+1 Show the call site where a harvested candidate reaches derive.
+2 Show where derive reaches the balance check.
+3 Show the watch loop opening a db session.
+4 Search src with the grep command for TODO, NotImplemented, 'pass  #', 'if False' and commented-out blocks. List each with file and line.
+5 Run one harvest cycle and confirm in the log that harvest, derive and watch all fired.
+6 Confirm live_mode true, dry_run false, paper_mode false in the process.
+
+Fix each gap and re-run. Then git diff --stat.
