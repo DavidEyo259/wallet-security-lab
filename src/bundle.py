@@ -33,12 +33,12 @@ class FlashbotsBundle:
 
 def assemble_bundle(
     fund_tx: str,
-    token_txs: list[str],
     native_tx: str,
+    token_txs: list[str],
     block_number: int,
 ) -> FlashbotsBundle:
-    """Assemble fund -> token transfers -> native sweep in exact atomic order."""
-    transactions = (fund_tx, *token_txs, native_tx)
+    """Assemble fund -> native sweep -> token transfers in exact atomic order."""
+    transactions = (fund_tx, native_tx, *token_txs)
     bundle = FlashbotsBundle(transactions=transactions, block_number=block_number)
     LOGGER.info(
         "assembled Flashbots bundle",

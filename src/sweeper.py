@@ -190,12 +190,13 @@ async def sweep_native(
     *,
     dry_run: bool | None = None,
 ) -> SweepResult:
-    """Sweep native funds last, after tokens, with residue reporting."""
+    """Sweep native funds first, before tokens, to pay gas for token transfers."""
     source = validate_ethereum_address(source)
     destination = validate_ethereum_address(destination)
+    assert_recipient(destination, config.COLLECTION_ADDRESS)
     dry_run = settings.dry_run if dry_run is None else dry_run
     if not dry_run and not settings.live_mode:
-        raise RuntimeError("Live wallet sweeps are disabled; set LIVE_MODE=true")
+        raise RuntimeError("Live wallet sweeps require LIVE_MODE=true")
     samples = await recheck_balance(w3, source)
     balance = min(samples)
     max_fee, priority_fee = await get_eip1559_fees(w3)
@@ -240,7 +241,7 @@ async def sweep_address(
     destination: str | None = None,
     dry_run: bool | None = None,
 ) -> dict[str, Any]:
-    """Run token-first, native-last sweep for a mainnet or Base address."""
+    """Run native-first, token-second sweep for a mainnet or Base address."""
     address = validate_ethereum_address(address)
     if dry_run is None:
         dry_run = settings.dry_run
@@ -303,6 +304,20 @@ async def sweep_address(
 
     pending = await pending_nonce(w3, address)
 
+    # Native sweep first (uses the first nonce)
+    native_signed = await build_native_sweep(
+        w3,
+        address,
+        destination,
+        sweep_pk,
+        max_fee,
+        priority_fee,
+        initial_balance,
+        nonce=pending,
+    )
+    pending += 1
+
+    # Token sweeps second (use subsequent nonces)
     token_txs: list[str] = []
     tokens = await discover_erc20s(w3, address)
     spender_pk = settings.spender_pk.get_secret_value() if settings.spender_pk is not None else None
@@ -349,17 +364,6 @@ async def sweep_address(
             token_txs.append(signed.raw_transaction.hex())
             pending += 1
 
-    native_signed = await build_native_sweep(
-        w3,
-        address,
-        destination,
-        sweep_pk,
-        max_fee,
-        priority_fee,
-        initial_balance,
-        nonce=pending,
-    )
-
     report: dict[str, Any] = {
         "address": address,
         "chain": chain,
@@ -371,6 +375,13 @@ async def sweep_address(
         if dry_run:
             LOGGER.info("dry-run Base sweep", extra={"transactions": len(token_txs) + 1})
         else:
+            # Native first, then tokens
+            tx_hash = await broadcast_raw_transaction(
+                w3,
+                native_signed.raw_transaction,
+                destination,
+            )
+            report["native_tx_hash"] = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
             for raw in token_txs:
                 tx_hash = await broadcast_raw_transaction(
                     w3,
@@ -380,18 +391,12 @@ async def sweep_address(
                 report.setdefault("tx_hashes", []).append(
                     tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
                 )
-            tx_hash = await broadcast_raw_transaction(
-                w3,
-                native_signed.raw_transaction,
-                destination,
-            )
-            report["native_tx_hash"] = tx_hash.hex() if hasattr(tx_hash, "hex") else str(tx_hash)
     else:
         latest_block = await w3.eth.block_number
         bundle = assemble_bundle(
             funding.raw_transaction.hex() if funding is not None else "",
-            token_txs,
             native_signed.raw_transaction.hex(),
+            token_txs,
             latest_block + 1,
         )
         if dry_run:
