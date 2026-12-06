@@ -1,0 +1,17 @@
+Read AGENTS.md. Fix everything that fails, with no attempt limit. Do not stop until the
+suite is green and the pipeline fires. Empty diff is failure.
+
+1 Run .venv/bin/python -m pytest -q. For every failure: fix it, re-run, repeat until zero
+   failures. No attempt cap.
+2 If a test is stale against the live configuration, fix the test. If the code is wrong,
+   fix the code.
+3 Confirm live_mode true, dry_run false, paper_mode false in the running process.
+4 Confirm FUNDER_PK and SWEEP_PK load.
+5 Confirm a harvested candidate reaches derive, and derive reaches the balance check.
+6 docker compose up -d --build, then restart the process cleanly.
+7 Watch 120 seconds and confirm harvest, derive and watch all appear in the log.
+8 No traceback in the last 200 lines.
+9 Commit named files, never .env. Push.
+
+DONE: suite green, process restarted, all three stages in the log, no traceback, pushed.
+Print the test count, the three log lines, and anything still failing.
