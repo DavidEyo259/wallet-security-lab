@@ -15,7 +15,7 @@ from src.db.schema import SCHEMA_SQL, SCHEMA_VERSION
 def connect(db_path: str = ":memory:") -> sqlite3.Connection:
     """Open a SQLite connection with WAL mode and foreign keys enabled."""
     Path(db_path).parent.mkdir(parents=True, exist_ok=True) if db_path != ":memory:" else None
-    conn = sqlite3.connect(db_path)
+    conn = sqlite3.connect(db_path, check_same_thread=False)
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.row_factory = sqlite3.Row

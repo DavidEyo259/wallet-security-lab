@@ -5,7 +5,7 @@ import pytest
 
 @pytest.mark.parametrize(
     ("module_path", "expected_gap"),
-    (("src.scout.github", 6), ("src.scouts.grepapp", 15)),
+    (("src.scout.github", 6),),
 )
 def test_scout_enforces_minimum_gap(module_path, expected_gap, monkeypatch):
     module = importlib.import_module(module_path)

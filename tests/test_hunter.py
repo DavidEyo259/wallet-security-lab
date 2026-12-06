@@ -46,6 +46,22 @@ def test_candidate_checksum_and_deduplication():
     assert not watch.add("candidate")
 
 
+def test_harvest_enqueues_derived_address_and_private_key(db, caplog):
+    from src.monitor import run_harvest_scan
+    import logging
+
+    key = "02" * 32
+    with caplog.at_level(logging.INFO, logger="wallet_security_lab.monitor"):
+        found = run_harvest_scan([f"PRIVATE_KEY={key}"], conn=db)
+
+    row = db.execute("SELECT * FROM watched_wallets").fetchone()
+    assert len(found["ethereum"]) == 1
+    assert row["address"] == validate.private_key_to_address(b"\x02" * 32)
+    assert row["key"] == key
+    assert "harvest fired" in caplog.messages
+    assert "derive fired" in caplog.messages
+
+
 def test_precision_gates_reject_prose_and_accept_real_mnemonic_with_context():
     for key in METRICS:
         METRICS[key] = 0

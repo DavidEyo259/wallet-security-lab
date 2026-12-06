@@ -18,7 +18,6 @@ from src.treasury.ledger import append_entry
 from src.utils.logging import setup_logging, get_logger
 from src.wallet.addresses import WalletRole, WALLETS
 from src.scout.github import GithubError, iter_code_search_blobs
-from src.scouts.grepapp import iter_grepapp_blobs
 from src.monitor import run_harvest_scan
 from src.watch import run_watch_loop
 
@@ -136,12 +135,12 @@ def run_poll_loop(conn, chain_access: ChainAccess) -> None:
             time.sleep(settings.poll_interval_seconds)
 
 
-def run_scan_loop() -> None:
+def run_scan_loop(conn=None) -> None:
     """Run GitHub code scanning independently of balance polling."""
     while _RUNNING:
         logger.info("scan task started")
         try:
-            found = run_harvest_scan(iter_code_search_blobs())
+            found = run_harvest_scan(iter_code_search_blobs(), conn=conn)
             count = sum(len(values) for values in found.values())
             logger.info("scan task complete candidate_count=%d", count)
         except GithubError as error:
@@ -151,20 +150,6 @@ def run_scan_loop() -> None:
         if _RUNNING:
             time.sleep(settings.scan_interval_seconds)
 
-
-
-def run_grepapp_loop() -> None:
-    """Run grep.app scanning independently on the same interval as GitHub."""
-    while _RUNNING:
-        logger.info("grepapp scan task started")
-        try:
-            found = run_harvest_scan(iter_grepapp_blobs())
-            count = sum(len(v) for v in found.values())
-            logger.info("grepapp scan task complete candidate_count=%d", count)
-        except Exception as error:
-            logger.warning("grepapp scan task failed: %s", error)
-        if _RUNNING:
-            time.sleep(settings.scan_interval_seconds)
 
 def main() -> None:
     global _RUNNING
@@ -176,6 +161,7 @@ def main() -> None:
         "wallet security lab starting",
         extra={
             "app_env": settings.app_env,
+            "live_mode": settings.live_mode,
             "dry_run": settings.dry_run,
             "paper_mode": settings.paper_mode,
             "enabled_networks": sorted(n.value for n in settings.enabled_networks),
@@ -196,23 +182,26 @@ def main() -> None:
         try:
             scan_thread = threading.Thread(
                 target=run_scan_loop,
+                args=(conn,),
                 name="github-scan",
                 daemon=True,
             )
             scan_thread.start()
-            grepapp_thread = threading.Thread(
-                target=run_grepapp_loop,
-                name="grepapp-scan",
-                daemon=True,
-            )
-            grepapp_thread.start()
             logger.info(
                 "scan task registered",
                 extra={"scan_interval_seconds": settings.scan_interval_seconds},
             )
-            watch_thread = threading.Thread(target=run_watch_loop, args=(conn,), name="watch-poller", daemon=True)
+            watch_thread = threading.Thread(
+                target=run_watch_loop,
+                args=(conn, settings.poll_interval_seconds, chain_access, lambda: _RUNNING),
+                name="watch-poller",
+                daemon=True,
+            )
             watch_thread.start()
             run_poll_loop(conn, chain_access)
+            _RUNNING = False
+            scan_thread.join(timeout=1)
+            watch_thread.join(timeout=1)
         finally:
             chain_access.close()
     finally:

@@ -14,5 +14,6 @@ def test_main_boot_logs_dry_run_state(capsys, monkeypatch):
     assert "wallet security lab starting" in messages
     assert any("dry run is enabled" in message for message in messages)
     boot = [record for record in lines if record["message"] == "wallet security lab starting"][0]
+    assert boot["live_mode"] is True
     assert boot["dry_run"] is True
     assert boot["app_env"] == "development"

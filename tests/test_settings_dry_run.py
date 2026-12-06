@@ -2,10 +2,9 @@ import pytest
 
 from src.config.settings import Settings
 
-def test_paper_mode_defaults_enabled():
+def test_paper_mode_defaults_disabled():
     settings = Settings(_env_file=None)
-    assert settings.paper_mode is True
-    assert settings.dry_run is True
+    assert settings.paper_mode is False
 
 
 @pytest.mark.parametrize(
@@ -20,3 +19,10 @@ def test_live_mode_is_accepted(paper_mode, dry_run):
     )
     assert settings.paper_mode is paper_mode
     assert settings.dry_run is dry_run
+
+
+def test_repository_live_configuration():
+    settings = Settings(_env_file=".env")
+    assert settings.live_mode is True
+    assert settings.dry_run is False
+    assert settings.paper_mode is False

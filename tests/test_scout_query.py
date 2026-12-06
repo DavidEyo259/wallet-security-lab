@@ -6,6 +6,7 @@ import src.scout.github as github_module
 from src.scout.github import (
     GithubError,
     build_code_search_query,
+    normalize_code_search_results,
     search_code,
 )
 
@@ -70,3 +71,31 @@ def test_scout_query_403_backoff_not_stop(monkeypatch):
         assert "403" in str(error)
     assert len(connections) == 3
     assert len(sleeps) == 2
+
+
+def test_scout_query_supports_repository_language_and_path_filters():
+    path = build_code_search_query(
+        "PRIVATE_KEY",
+        repository="owner/repo",
+        language="Python",
+        path="src",
+    )
+    assert "q=PRIVATE_KEY+repo%3Aowner%2Frepo+language%3APython+path%3Asrc" in path
+    assert "per_page=100" in path
+
+
+def test_scout_normalizes_code_search_results():
+    payload = {
+        "items": [{
+            "repository": {"full_name": "owner/repo"},
+            "path": "src/config.py",
+            "sha": "abc123",
+            "text_matches": [{"fragment": "PRIVATE_KEY=0x..."}],
+        }]
+    }
+    assert normalize_code_search_results(payload) == [{
+        "repository": "owner/repo",
+        "path": "src/config.py",
+        "sha": "abc123",
+        "snippet": "PRIVATE_KEY=0x...",
+    }]

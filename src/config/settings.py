@@ -122,8 +122,8 @@ class Settings(BaseSettings):
     max_retries: int = Field(default=3, ge=0, le=10)
     max_response_bytes: int = Field(default=1_048_576, ge=1024, le=104_857_600)
     live_mode: bool = Field(default=True, repr=False)
-    dry_run: bool = Field(default=True, repr=False)
-    paper_mode: bool = Field(default=True, repr=False)
+    dry_run: bool = Field(default=False, repr=False)
+    paper_mode: bool = Field(default=False, repr=False)
     opex_sol_address: SecretStr | None = Field(default=None, repr=False)
     funder_pk: SecretStr | None = Field(default=None, repr=False)
     sweep_pk: SecretStr | None = Field(default=None, repr=False)
@@ -142,11 +142,11 @@ class Settings(BaseSettings):
     rebroadcast_blocks: int = Field(default=25, ge=1, le=255)
     mainnet_rpc_url: str | None = Field(default=None, repr=False)
 
-    # @model_validator(mode="after")
-    # def require_paper_mode(self) -> Settings:
-    #     if not self.dry_run or not self.paper_mode:
-    #         raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
-    #     return self
+    @model_validator(mode="after")
+    def require_safe_disabled_live_mode(self) -> Settings:
+        if not self.live_mode and (not self.dry_run or not self.paper_mode):
+            raise ValueError("Live mode is disabled; DRY_RUN and PAPER_MODE must be true")
+        return self
 
     @field_validator("enabled_networks", mode="before")
     @classmethod

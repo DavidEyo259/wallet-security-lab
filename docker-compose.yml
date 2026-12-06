@@ -6,4 +6,10 @@ services:
     volumes:
       - ./data:/app/data
       - ./logs:/app/logs
-    restart: "no"
+    restart: unless-stopped
+  wallet-blockchain-scanner:
+    build: .
+    command: ["python", "-m", "src.blockchain_scan_loop"]
+    env_file:
+      - .env
+    restart: unless-stopped

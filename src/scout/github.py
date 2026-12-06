@@ -18,6 +18,7 @@ import os
 import re
 import threading
 import time
+import base64
 from typing import Any, Callable, Iterator
 from urllib.parse import urlencode
 
@@ -72,9 +73,25 @@ def _wait_for_min_gap(sleep: Callable[[float], None] | None = None) -> None:
         _last_call = time.monotonic()
 
 
-def build_code_search_query(query: str) -> str:
+def build_code_search_query(
+    query: str,
+    *,
+    repository: str | None = None,
+    language: str | None = None,
+    path: str | None = None,
+) -> str:
     """Return a GitHub code-search URL path for one search query."""
-    return "/search/code?" + urlencode({"q": query, "per_page": "100"})
+    qualifiers = [query]
+    if repository:
+        qualifiers.append(f"repo:{repository}")
+    if language:
+        qualifiers.append(f"language:{language}")
+    if path:
+        qualifiers.append(f"path:{path}")
+    return "/search/code?" + urlencode({
+        "q": " ".join(qualifiers),
+        "per_page": "100",
+    })
 
 
 def _github_headers(token: str | None = None) -> dict[str, str]:
@@ -89,6 +106,46 @@ def _github_headers(token: str | None = None) -> dict[str, str]:
     return headers
 
 
+def _response_header(response: Any, name: str) -> str | None:
+    getter = getattr(response, "getheader", None)
+    return getter(name) if callable(getter) else None
+
+
+def normalize_code_search_results(payload: Any) -> list[dict[str, str]]:
+    """Normalize GitHub code-search items into repository, path, SHA and snippets."""
+    if not isinstance(payload, dict):
+        return []
+    items = payload.get("items")
+    if not isinstance(items, list):
+        return []
+
+    normalized: list[dict[str, str]] = []
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        repository = item.get("repository")
+        full_name = repository.get("full_name") if isinstance(repository, dict) else None
+        file_path = item.get("path")
+        sha = item.get("sha")
+        snippets: list[str] = []
+        text_matches = item.get("text_matches")
+        if isinstance(text_matches, list):
+            for match in text_matches:
+                if not isinstance(match, dict):
+                    continue
+                fragment = match.get("fragment")
+                if isinstance(fragment, str):
+                    snippets.append(fragment)
+
+        normalized.append({
+            "repository": full_name if isinstance(full_name, str) else "unknown",
+            "path": file_path if isinstance(file_path, str) else "unknown",
+            "sha": sha if isinstance(sha, str) else "",
+            "snippet": "\n".join(snippets),
+        })
+    return normalized
+
+
 def search_code(
     query: str,
     *,
@@ -97,23 +154,45 @@ def search_code(
     timeout: float = 15.0,
     max_retries: int = DEFAULT_MAX_RETRIES,
     sleep=time.sleep,
+    repository: str | None = None,
+    language: str | None = None,
+    path: str | None = None,
 ) -> dict[str, Any]:
-    """Run an authenticated GitHub code search and back off on HTTP 403."""
-    path = build_code_search_query(query)
+    """Run an authenticated GitHub code search and respect API limits."""
+    request_path = build_code_search_query(
+        query,
+        repository=repository,
+        language=language,
+        path=path,
+    )
 
     def attempt() -> dict[str, Any]:
         _wait_for_min_gap()
         conn = http.client.HTTPSConnection(host, timeout=timeout)
         try:
-            conn.request("GET", path, headers=_github_headers(token))
+            conn.request("GET", request_path, headers=_github_headers(token))
             response = conn.getresponse()
             body = response.read().decode("utf-8", "replace")
         except (OSError, http.client.HTTPException) as error:
             raise GithubError(str(error)) from error
         finally:
             conn.close()
-        if response.status == 403:
-            raise GithubError("GitHub rate limit or forbidden (HTTP 403)")
+        if response.status in {403, 429}:
+            retry_after = _response_header(response, "Retry-After")
+            if retry_after:
+                try:
+                    sleep(max(0.0, float(retry_after)))
+                except (TypeError, ValueError):
+                    pass
+            remaining = _response_header(response, "X-RateLimit-Remaining")
+            reset = _response_header(response, "X-RateLimit-Reset")
+            if remaining == "0" and reset:
+                try:
+                    delay = max(0.0, float(reset) - time.time())
+                    sleep(min(delay, DEFAULT_MAX_DELAY))
+                except (TypeError, ValueError):
+                    pass
+            raise GithubError(f"GitHub rate limit or forbidden (HTTP {response.status})")
         if response.status >= 400:
             raise GithubError(f"HTTP {response.status}")
         try:
@@ -185,7 +264,6 @@ def iter_code_search_blobs(
             content = blob.get("content") if isinstance(blob, dict) else None
             encoding = blob.get("encoding") if isinstance(blob, dict) else None
             if isinstance(content, str) and encoding == "base64":
-                import base64
                 try:
                     yield base64.b64decode(content).decode("utf-8", "replace")
                 except (ValueError, UnicodeDecodeError):

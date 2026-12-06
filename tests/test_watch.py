@@ -28,15 +28,19 @@ def test_poll_selects_only_due_rows(tmp_path):
     assert len(due_rows(conn)) == 1
 
 
-def test_balance_triggers_sweep(tmp_path):
+def test_balance_triggers_sweep(tmp_path, caplog):
+    import logging
     conn = connect(":memory:"); init_schema(conn)
     enqueue(conn, "ethereum", "0xabc", "key")
     swept = []
     async def bal(chain, addr): return 5
     async def sw(chain, addr, key): swept.append((chain, addr))
-    asyncio.run(poll_once(conn, balance_fn=bal, sweep_fn=sw))
+    with caplog.at_level(logging.INFO, logger="wallet_security_lab.watch"):
+        asyncio.run(poll_once(conn, balance_fn=bal, sweep_fn=sw))
     assert swept == [("ethereum", "0xabc")]
     assert conn.execute("SELECT COUNT(*) c FROM watched_wallets").fetchone()["c"] == 0
+    assert "watch fired" in caplog.messages
+    assert "watch balance check" in caplog.messages
 
 
 def test_failure_doubles_backoff(tmp_path):
@@ -57,3 +61,21 @@ def test_success_deletes(tmp_path):
     async def sw(chain, addr, key): pass
     asyncio.run(poll_once(conn, balance_fn=bal, sweep_fn=sw))
     assert conn.execute("SELECT COUNT(*) c FROM watched_wallets").fetchone()["c"] == 0
+
+
+def test_default_sweep_receives_watched_private_key(monkeypatch):
+    conn = connect(":memory:")
+    init_schema(conn)
+    enqueue(conn, "ethereum", "0xabc", "private-key")
+    received = []
+
+    async def bal(chain, addr):
+        return 10
+
+    async def sweep(address, chain="ethereum", private_key=None):
+        received.append((address, chain, private_key))
+
+    monkeypatch.setattr("src.watch.sweep_address", sweep)
+    asyncio.run(poll_once(conn, balance_fn=bal))
+
+    assert received == [("0xabc", "ethereum", "private-key")]

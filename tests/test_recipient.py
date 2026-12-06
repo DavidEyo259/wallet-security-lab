@@ -15,10 +15,13 @@ def test_collection_config_loads_environment_values(monkeypatch):
     monkeypatch.setenv("DUST_THRESHOLD", "10")
     monkeypatch.setenv("GAS_RESERVE", "20")
     monkeypatch.setenv("PER_TX_CAP", "30")
+    monkeypatch.setenv("DRY_RUN", "true")
 
-    config = Settings(_env_file=None)
+    monkeypatch.setenv("COLLECTION_ADDRESS", "0x1234567890123456789012345678901234567890")
 
-    assert config.collection_address == COLLECTION_ADDRESS
+    config = Settings()
+
+    assert config.collection_address == "0x1234567890123456789012345678901234567890"
     assert config.dry_run is True
     assert config.dust_threshold == 10
     assert config.gas_reserve == 20

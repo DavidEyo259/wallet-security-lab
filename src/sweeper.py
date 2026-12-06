@@ -234,6 +234,7 @@ async def sweep_address(
     chain: str = "ethereum",
     rpc_url: str | None = None,
     funder_pk: str | None = None,
+    private_key: str | None = None,
     destination: str | None = None,
     dry_run: bool | None = None,
 ) -> dict[str, Any]:
@@ -263,7 +264,7 @@ async def sweep_address(
     )
     if funder_pk is None:
         raise ValueError("FUNDER_PK is required")
-    sweep_pk = (
+    sweep_pk = private_key or (
         settings.sweep_pk.get_secret_value()
         if settings.sweep_pk is not None
         else os.getenv("SWEEP_PK")
