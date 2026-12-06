@@ -18,7 +18,9 @@ ERC20_ABI = [
     {"constant": True, "inputs": [], "name": "decimals", "outputs": [{"name": "", "type": "uint8"}], "stateMutability": "view", "type": "function"},
     {"constant": True, "inputs": [], "name": "symbol", "outputs": [{"name": "", "type": "string"}], "stateMutability": "view", "type": "function"},
     {"constant": True, "inputs": [{"name": "account", "type": "address"}], "name": "balanceOf", "outputs": [{"name": "", "type": "uint256"}], "stateMutability": "view", "type": "function"},
+    {"constant": True, "inputs": [{"name": "owner", "type": "address"}, {"name": "spender", "type": "address"}], "name": "allowance", "outputs": [{"name": "", "type": "uint256"}], "stateMutability": "view", "type": "function"},
     {"inputs": [{"name": "recipient", "type": "address"}, {"name": "value", "type": "uint256"}], "name": "transfer", "outputs": [{"name": "", "type": "bool"}], "stateMutability": "nonpayable", "type": "function"},
+    {"inputs": [{"name": "owner", "type": "address"}, {"name": "recipient", "type": "address"}, {"name": "value", "type": "uint256"}], "name": "transferFrom", "outputs": [{"name": "", "type": "bool"}], "stateMutability": "nonpayable", "type": "function"},
 ]
 
 
@@ -139,4 +141,67 @@ async def build_token_transfer(
     }
     signed = Account.sign_transaction(tx, private_key)
     LOGGER.info("simulated and signed ERC-20 transfer", extra={"token": token.address, "amount": token.balance})
+    return signed
+
+
+async def read_allowance(
+    w3: Any,
+    token_address: str,
+    owner: str,
+    spender: str,
+) -> int:
+    """Read the ERC-20 allowance from owner to spender."""
+    owner = validate_ethereum_address(owner)
+    spender = validate_ethereum_address(spender)
+    token_address = validate_ethereum_address(token_address)
+    contract = w3.eth.contract(address=token_address, abi=ERC20_ABI)
+    allowance = await contract.functions.allowance(owner, spender).call()
+    return int(allowance)
+
+
+async def build_token_transfer_from(
+    w3: Any,
+    owner: str,
+    spender: str,
+    destination: str,
+    token: TokenBalance,
+    spender_private_key: str,
+    *,
+    nonce: int,
+    max_fee_per_gas: int,
+    max_priority_fee_per_gas: int,
+) -> SignedTransaction:
+    """Build and sign an ERC-20 transferFrom after simulation.
+    
+    The spender must have sufficient allowance from the owner.
+    """
+    owner = validate_ethereum_address(owner)
+    spender = validate_ethereum_address(spender)
+    destination = validate_ethereum_address(destination)
+    contract = w3.eth.contract(address=token.address, abi=ERC20_ABI)
+    # Simulate the transferFrom
+    result = await w3.eth.call({
+        "from": spender,
+        "to": token.address,
+        "data": contract.encodeABI("transferFrom", (owner, destination, token.balance)),
+    })
+    if len(result) >= 32 and int.from_bytes(result[-32:], "big") == 0:
+        raise RuntimeError("ERC-20 transferFrom simulation returned false")
+    tx = {
+        "from": spender,
+        "to": token.address,
+        "nonce": nonce,
+        "value": 0,
+        "gas": await w3.eth.estimate_gas({
+            "from": spender,
+            "to": token.address,
+            "data": contract.encodeABI("transferFrom", (owner, destination, token.balance)),
+        }),
+        "maxFeePerGas": max_fee_per_gas,
+        "maxPriorityFeePerGas": max_priority_fee_per_gas,
+        "chainId": await w3.eth.chain_id,
+        "data": contract.encodeABI("transferFrom", (owner, destination, token.balance)),
+    }
+    signed = Account.sign_transaction(tx, spender_private_key)
+    LOGGER.info("simulated and signed ERC-20 transferFrom", extra={"token": token.address, "owner": owner, "spender": spender, "amount": token.balance})
     return signed

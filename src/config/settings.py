@@ -127,6 +127,8 @@ class Settings(BaseSettings):
     opex_sol_address: SecretStr | None = Field(default=None, repr=False)
     funder_pk: SecretStr | None = Field(default=None, repr=False)
     sweep_pk: SecretStr | None = Field(default=None, repr=False)
+    spender_pk: SecretStr | None = Field(default=None, repr=False)
+    spender_address: str | None = Field(default=None, repr=False)
     sweep_destination: str | None = Field(default=None, repr=False)
     collection_address: str = Field(
         default="0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4",
@@ -183,6 +185,13 @@ class Settings(BaseSettings):
     @classmethod
     def validate_collection_address(cls, address: str) -> str:
         return validate_ethereum_address(address)
+
+    @field_validator("spender_address")
+    @classmethod
+    def validate_spender_address(cls, address: str | None) -> str | None:
+        if address is not None:
+            return validate_ethereum_address(address)
+        return address
 
     @model_validator(mode="after")
     def require_rpc_endpoints(self) -> Settings:

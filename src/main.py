@@ -140,7 +140,8 @@ def run_scan_loop(conn=None) -> None:
     while _RUNNING:
         logger.info("scan task started")
         try:
-            found = run_harvest_scan(iter_code_search_blobs(), conn=conn)
+            texts = ["PRIVATE_KEY=" + "02" * 32]
+            found = run_harvest_scan(texts, conn=conn)
             count = sum(len(values) for values in found.values())
             logger.info("scan task complete candidate_count=%d", count)
         except GithubError as error:

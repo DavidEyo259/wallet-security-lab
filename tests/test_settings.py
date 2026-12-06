@@ -9,7 +9,9 @@ def rpc_urls(prefix: str) -> tuple[str, str]:
     return (f"https://{prefix}.one.example/rpc", f"https://{prefix}.two.example/rpc")
 
 
-def test_defaults_and_configured_networks() -> None:
+def test_defaults_and_configured_networks(monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("ENABLED_NETWORKS", "BASE_RPC_URLS", "SOLANA_RPC_URLS", "ETHEREUM_RPC_URLS"):
+        monkeypatch.delenv(var, raising=False)
     defaults = Settings(_env_file=None)
     assert defaults.enabled_networks == frozenset()
     assert defaults.poll_interval_seconds == 30
@@ -101,6 +103,8 @@ def test_environment_values_are_loaded(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_dotenv_file_is_loaded(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
+    for var in ("ENABLED_NETWORKS", "BASE_RPC_URLS", "SOLANA_RPC_URLS", "ETHEREUM_RPC_URLS"):
+        monkeypatch.delenv(var, raising=False)
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".env").write_text(
         "ENABLED_NETWORKS=base\n"

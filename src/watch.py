@@ -9,6 +9,7 @@ import logging
 from typing import Any, Callable
 
 from src.db.connection import close, connect, init_schema
+from src.config.settings import settings
 from src.sweeper import assert_recipient, sweep_address
 from src.wallet.addresses import Network
 import config
@@ -34,6 +35,7 @@ def due_rows(conn: sqlite3.Connection, now: float | None = None) -> list[sqlite3
 
 
 async def poll_once(conn, chain_access=None, balance_fn: Callable | None = None, sweep_fn=None) -> None:
+    assert_recipient(settings.collection_address, config.COLLECTION_ADDRESS)
     now = time.time()
     rows = due_rows(conn, now)
     LOGGER.info("watch fired", extra={"due_wallets": len(rows)})

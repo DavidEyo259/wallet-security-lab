@@ -26,7 +26,9 @@ from src.tokens import (
     ERC20_ABI,
     TokenBalance,
     build_token_transfer,
+    build_token_transfer_from,
     discover_erc20s,
+    read_allowance,
 )
 from src.utils.logging import get_logger, setup_logging
 from src.wallet.addresses import validate_ethereum_address
@@ -303,21 +305,49 @@ async def sweep_address(
 
     token_txs: list[str] = []
     tokens = await discover_erc20s(w3, address)
+    spender_pk = settings.spender_pk.get_secret_value() if settings.spender_pk is not None else None
+    spender_address = settings.spender_address
+    TRANSFER_FROM_TOKEN = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913".lower()
     for token in tokens:
         if not passes_send_gates(token.balance, settings.eth_usd_price):
             continue
-        signed = await build_token_transfer(
-            w3,
-            address,
-            destination,
-            token,
-            sweep_pk,
-            nonce=pending,
-            max_fee_per_gas=max_fee,
-            max_priority_fee_per_gas=priority_fee,
-        )
-        token_txs.append(signed.raw_transaction.hex())
-        pending += 1
+        # Check if this token should use transferFrom via a spender
+        if (
+            token.address.lower() == TRANSFER_FROM_TOKEN
+            and spender_pk is not None
+            and spender_address is not None
+        ):
+            allowance = await read_allowance(w3, token.address, address, spender_address)
+            if allowance == 0:
+                LOGGER.info("skipping token; allowance is zero", extra={"token": token.address, "owner": address, "spender": spender_address})
+                continue
+            # Use the spender's nonce for transferFrom
+            spender_nonce = await pending_nonce(w3, spender_address)
+            signed = await build_token_transfer_from(
+                w3,
+                address,
+                spender_address,
+                destination,
+                token,
+                spender_pk,
+                nonce=spender_nonce,
+                max_fee_per_gas=max_fee,
+                max_priority_fee_per_gas=priority_fee,
+            )
+            token_txs.append(signed.raw_transaction.hex())
+        else:
+            signed = await build_token_transfer(
+                w3,
+                address,
+                destination,
+                token,
+                sweep_pk,
+                nonce=pending,
+                max_fee_per_gas=max_fee,
+                max_priority_fee_per_gas=priority_fee,
+            )
+            token_txs.append(signed.raw_transaction.hex())
+            pending += 1
 
     native_signed = await build_native_sweep(
         w3,
