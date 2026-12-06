@@ -1,0 +1,22 @@
+Read AGENTS.md. Verify, auto-fix, deploy. Empty diff is failure. Every FAIL is yours to
+fix, no attempt cap. Do not stop until green.
+
+1 .venv/bin/python -m pytest -q - zero failures
+2 live_mode true, dry_run false, paper_mode false in the process
+3 FUNDER_PK and SWEEP_PK load
+4 recipient assertion present on both sweep paths
+5 allowance read then transferFrom, skip at zero
+6 harvest reaches derive, derive reaches balance
+7 watch loop opens with a db session
+8 SWEETER_URL returns 200 and one derive completes through it
+9 no stub, TODO or disabled block left in src
+10 container healthy, no traceback in 200 lines
+11 harvest, derive and watch all appear in the log over 120 seconds
+
+If green:
+12 docker compose up -d --build and restart
+13 confirm https://basin.davidettobong.workers.dev returns 200
+14 commit named files, never .env, and push
+15 print the test count, the three log lines, the page status code
+
+DONE: green suite, restarted, three stages logged, page 200, pushed.
