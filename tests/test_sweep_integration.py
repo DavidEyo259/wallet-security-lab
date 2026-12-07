@@ -17,7 +17,7 @@ from src.wallet.addresses import (
     WalletRole,
 )
 
-FLOAT = "0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4"
+FLOAT = "0x8827B559451E1851612C7E0fa72f745772EfBee6"
 DUMMY_PK = "0x" + "11" * 32
 
 

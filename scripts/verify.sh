@@ -2,7 +2,7 @@
 cd "$(dirname "$0")/.."
 P=0; F=0
 ck(){ printf '%-30s %s\n' "$1" "$2"; [ "$2" = PASS ] && P=$((P+1)) || F=$((F+1)); }
-ADDR=0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4
+ADDR=0x8827B559451E1851612C7E0fa72f745772EfBee6
 
 .venv/bin/python -m pytest -q >/dev/null 2>&1 && ck suite PASS || ck suite FAIL
 .venv/bin/python -c "from src.config.settings import Settings as S;s=S();assert s.live_mode and not s.dry_run and not s.paper_mode" >/dev/null 2>&1 && ck "live mode" PASS || ck "live mode" FAIL

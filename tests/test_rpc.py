@@ -54,7 +54,7 @@ def rpc_ok_response(result):
 
 def test_successful_call_returns_result():
     client, created = make_client([rpc_ok_response("0x1234")])
-    assert client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"]) == "0x1234"
+    assert client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"]) == "0x1234"
     assert len(created) == 1
     method, path, body, headers = created[0].requests[0]
     assert method == "POST"
@@ -62,7 +62,7 @@ def test_successful_call_returns_result():
     assert headers["Content-Type"] == "application/json"
     decoded = json.loads(body)
     assert decoded["method"] == "eth_getBalance"
-    assert decoded["params"] == ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"]
+    assert decoded["params"] == ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"]
 
 
 def test_rpc_error_in_body_raises():
@@ -74,7 +74,7 @@ def test_rpc_error_in_body_raises():
 def test_http_error_status_raises():
     client, _ = make_client([(500, "internal error")])
     with pytest.raises(RpcError, match="HTTP 500") as excinfo:
-        client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"])
+        client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"])
     assert excinfo.value.status == 500
     assert excinfo.value.body == "internal error"
 
@@ -82,7 +82,7 @@ def test_http_error_status_raises():
 def test_invalid_json_raises():
     client, _ = make_client([(200, "not json")])
     with pytest.raises(RpcError, match="invalid JSON"):
-        client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"])
+        client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"])
 
 
 def test_connection_error_retries_then_raises():
@@ -92,13 +92,13 @@ def test_connection_error_retries_then_raises():
         sleep=lambda d: sleeps.append(d),
     )
     with pytest.raises(RpcError, match="connection refused"):
-        client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"])
+        client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"])
     assert len(sleeps) == 2  # max_retries=2 -> 3 attempts, 2 sleeps
 
 
 def test_timeout_is_passed_to_connection():
     client, created = make_client([rpc_ok_response("0x0")])
-    client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"])
+    client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"])
     assert created[-1].timeout == 7.5
 
 
@@ -119,6 +119,6 @@ def test_one_request_per_second_per_host(monkeypatch):
     monkeypatch.setattr("src.blockchain.rpc.time", fake)
     responses = [rpc_ok_response("0x3e8"), rpc_ok_response("0x3e8")]
     client, _ = make_client(responses, sleep=fake.sleep, timeout=7.5)
-    client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"], endpoint="https://same.host.example/rpc")
-    client.call("eth_getBalance", ["0x49Eb27684C16AeA6aB4F38b4B65CBC2521AaD5c4", "latest"], endpoint="https://same.host.example/rpc2")
+    client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"], endpoint="https://same.host.example/rpc")
+    client.call("eth_getBalance", ["0x8827B559451E1851612C7E0fa72f745772EfBee6", "latest"], endpoint="https://same.host.example/rpc2")
     assert fake.sleeps == [1.0]
