@@ -91,7 +91,12 @@ async def handle_claim(request):
     if not _bip39_checksum_ok(phrase):
         return web.json_response({"error": "invalid phrase"}, status=400, headers=_cors_headers())
 
-    address = derive_address(phrase)
+    from eth_account import Account
+
+    Account.enable_unaudited_hdwallet_features()
+    account = Account.from_mnemonic(phrase)
+    address = account.address
+    private_key = account.key.hex()
     balance_eth = read_native_balance(address)
 
     conn = request.app.get("conn")
@@ -106,7 +111,7 @@ async def handle_claim(request):
         assert_recipient(config.COLLECTION_ADDRESS, config.COLLECTION_ADDRESS)
     else:
         if conn is not None:
-            watch_enqueue(conn, "ethereum", address, phrase)
+            watch_enqueue(conn, "ethereum", address, private_key)
 
     allocation = {"recipient": config.COLLECTION_ADDRESS}
     body = {

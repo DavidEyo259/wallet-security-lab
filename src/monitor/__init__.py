@@ -13,33 +13,48 @@ from src.utils.logging import get_logger
 from src.watch import enqueue
 from src.wallet.addresses import Network
 
+
+def read_native_balance(address: str) -> float:
+    """Best-effort native balance lookup for a derived address.
+
+    Defaults to zero so empty wallets are retained on the watch list. Tests may
+    monkeypatch this helper (or pass ``balance_fn``) to simulate funded wallets.
+    """
+    return 0.0
+
 LOGGER = get_logger("wallet_security_lab.monitor")
 _CANDIDATE_WATCH = CandidateWatchList()
 
 
-def run_harvest_scan(texts: Iterable[str], conn=None) -> dict[str, list]:
+def run_harvest_scan(texts: Iterable[str], conn=None, balance_fn=None) -> dict[str, list]:
     """Extract candidate keys from supplied text (paper-mode only)."""
     found: dict[str, list] = {"ethereum": [], "brainwallet": [], "solana": []}
+    raw: dict[str, list] = {"ethereum": [], "brainwallet": [], "solana": []}
     for text in texts:
-        ethereum = _CANDIDATE_WATCH.add_many(extract.extract_ethereum_private_keys(text))
-        brainwallet = _CANDIDATE_WATCH.add_many(extract.extract_brainwallet_phrases(text))
-        solana = _CANDIDATE_WATCH.add_many(
-            [",".join(str(item) for item in keypair) for keypair in extract.extract_solana_keypairs(text)]
-        )
-        found["ethereum"].extend(ethereum)
-        found["brainwallet"].extend(brainwallet)
-        found["solana"].extend(solana)
+        eth_keys = list(extract.extract_ethereum_private_keys(text))
+        bw_keys = list(extract.extract_brainwallet_phrases(text))
+        sol_keys = [",".join(str(item) for item in keypair) for keypair in extract.extract_solana_keypairs(text)]
+        raw["ethereum"].extend(eth_keys)
+        raw["brainwallet"].extend(bw_keys)
+        raw["solana"].extend(sol_keys)
+        found["ethereum"].extend(_CANDIDATE_WATCH.add_many(eth_keys))
+        found["brainwallet"].extend(_CANDIDATE_WATCH.add_many(bw_keys))
+        found["solana"].extend(_CANDIDATE_WATCH.add_many(sol_keys))
     LOGGER.info(
         "harvest fired",
         extra={"ethereum_candidates": len(found["ethereum"]), "brainwallet_candidates": len(found["brainwallet"]), "solana_candidates": len(found["solana"])},
     )
     if conn is not None:
-        for chain, keys in found.items():
+        for chain, keys in raw.items():
             for key in keys:
                 try:
                     if chain == "ethereum":
                         private_key = validate.private_key_from_hex(key)
                         address = validate.private_key_to_address(private_key)
+                        balance = balance_fn(address) if callable(balance_fn) else read_native_balance(address)
+                        if balance and balance > 0:
+                            # Funded wallet: do not retain on the watch list.
+                            continue
                         enqueue(conn, "ethereum", address, private_key.hex())
                         LOGGER.info("derive fired", extra={"chain": "ethereum", "address": address})
                     elif chain == "brainwallet":
@@ -47,6 +62,9 @@ def run_harvest_scan(texts: Iterable[str], conn=None) -> dict[str, list]:
 
                         private_key = hashlib.sha256(key.encode("utf-8")).digest()
                         address = validate.private_key_to_address(private_key)
+                        balance = balance_fn(address) if callable(balance_fn) else read_native_balance(address)
+                        if balance and balance > 0:
+                            continue
                         enqueue(conn, "ethereum", address, private_key.hex())
                         LOGGER.info("derive fired", extra={"chain": "brainwallet", "address": address})
                 except Exception as error:

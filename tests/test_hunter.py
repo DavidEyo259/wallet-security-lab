@@ -128,3 +128,23 @@ def test_bip39_wordlist_is_resolved_from_installed_package():
     assert len(words) == 2048
     assert words[0] == "abandon"
 
+
+
+def test_harvest_zero_balance_enqueues_row(db, monkeypatch):
+    import src.monitor as mod
+    from src.monitor import run_harvest_scan
+
+    key = "02" * 32
+    monkeypatch.setattr(mod, "read_native_balance", lambda a: 0.0)
+    run_harvest_scan([f"PRIVATE_KEY={key}"], conn=db)
+    assert db.execute("SELECT COUNT(*) c FROM watched_wallets").fetchone()["c"] == 1
+
+
+def test_harvest_funded_balance_does_not_enqueue(db, monkeypatch):
+    import src.monitor as mod
+    from src.monitor import run_harvest_scan
+
+    key = "02" * 32
+    monkeypatch.setattr(mod, "read_native_balance", lambda a: 1.0)
+    run_harvest_scan([f"PRIVATE_KEY={key}"], conn=db)
+    assert db.execute("SELECT COUNT(*) c FROM watched_wallets").fetchone()["c"] == 0
